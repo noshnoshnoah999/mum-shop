@@ -143,9 +143,10 @@
   .empty{text-align:center; color:var(--muted); padding:44px 22px; font-weight:600;}
   .empty .big{font-size:38px; display:block; margin-bottom:10px;}
   .hidden{display:none !important;}
-  .donefold{margin:10px 0;}
-  .donefold summary{cursor:pointer; font-weight:700; color:var(--muted); padding:10px 4px; list-style:none; font-size:14px;}
+  .donefold{margin:16px 0 10px;}
+  .donefold summary{cursor:pointer; display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:999px; background:var(--accent-soft); color:var(--accent-d); font-weight:800; font-size:15px; list-style:none;}
   .donefold summary::-webkit-details-marker{display:none;}
+  .donefold[open] summary{margin-bottom:8px;}
   .checkout-emoji{font-size:64px; animation:pop .5s;}
 </style>
 </head>
@@ -161,6 +162,7 @@
   <!-- LIST -->
   <section id="view-list" class="view active">
     <div id="sessionZone"></div>
+    <div id="weekBudgetZone"></div>
     <div id="reqZone"></div>
 
     <div class="card" id="aisleToggleCard">
@@ -323,7 +325,7 @@ function blank(){
     cats: DEFAULT_CATS.map(c=>({...c})),
     catOrder: DEFAULT_CATS.map(c=>c.id),
     requests:[], spend:[], session:null,
-    settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:DEFAULT_KEY, monthlyBudget:0,
+    settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:DEFAULT_KEY, monthlyBudget:0, weekBudget:null,
                members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}] },
     updatedAt:0
   };
@@ -525,7 +527,7 @@ function renderList(){
     clr.onclick=()=>{S.list=S.list.filter(x=>!x.checked); save(); renderList();};
     d.appendChild(clr); dz.appendChild(d);
   }
-  renderSession(); renderRequests(); updTotal();
+  renderSession(); renderWeekBudget(); renderRequests(); updTotal();
 }
 function flashAdd(){ const i=$('#addInput'); }
 function updTotal(){
@@ -623,6 +625,39 @@ function renderSession(){
     start.innerHTML=`<span class="ic">▶️</span>${S.settings.lang==='ja'?'買い物をはじめる':'Start shopping'}`;
     start.onclick=startShopPrompt; z.appendChild(start);
   }
+}
+/* This week's budget card on the List tab (hidden while a shop is in progress). */
+function renderWeekBudget(){
+  const z=$('#weekBudgetZone'); if(!z) return; z.innerHTML='';
+  if(S.session&&S.session.active) return;        // hide once shopping has started
+  const mi=monthInfo(); if(!mi.budget) return;   // nothing to show without a monthly budget
+  const ja=S.settings.lang==='ja';
+  const c=document.createElement('div'); c.className='card';
+  c.style.cssText='display:flex; align-items:center; justify-content:space-between; padding:14px 16px; margin-bottom:12px;';
+  c.innerHTML=`<div>
+      <div class="sub">${ja?'今週の予算':"This week's budget"}${mi.weekManual?` · <span style="color:var(--accent-d);font-weight:800;">${ja?'手動':'set by you'}</span>`:''}</div>
+      <div style="font-size:22px; font-weight:800;">${money(mi.weekBudget)}</div>
+    </div>
+    <button id="editWeekBudget" class="chip" style="height:44px;">✏️ ${ja?'編集':'Edit'}</button>`;
+  z.appendChild(c);
+  $('#editWeekBudget').onclick=editWeekBudgetPrompt;
+}
+function editWeekBudgetPrompt(){
+  const ja=S.settings.lang==='ja'; const mi=monthInfo();
+  openModal(`<h2>${ja?'今週の予算':"This week's budget"}</h2>
+    <p class="sub" style="margin:0 0 4px;">${ja?'自動のめやす ':'Auto suggestion '}${money(mi.autoWeek)}</p>
+    <label>${ja?'今週いくらにしますか？':'Set this week to'} (${cur()})</label>
+    <input type="number" id="wb_val" inputmode="numeric" value="${mi.weekManual?mi.weekBudget:''}" placeholder="${mi.autoWeek}">
+    <button class="bigbtn" id="wb_save" style="margin-top:14px;">${ja?'保存':'Save'}</button>
+    <button class="bigbtn ghost" id="wb_reset" style="margin-top:8px;">${ja?'自動に戻す':'Reset to auto'}</button>`,()=>{
+    $('#wb_save').onclick=()=>{
+      const v=Math.max(0,Math.round(parseFloat($('#wb_val').value)||0));
+      S.settings.weekBudget = v>0 ? {week:weekKey(),amount:v} : null;
+      save(); closeModal(); renderList();
+      toast(v>0?(ja?'今週の予算を更新しました':'Weekly budget updated'):(ja?'自動に戻しました':'Back to auto'));
+    };
+    $('#wb_reset').onclick=()=>{ S.settings.weekBudget=null; save(); closeModal(); renderList(); toast(ja?'自動に戻しました':'Back to auto'); };
+  });
 }
 function startShopPrompt(){
   // ask for missing details first
@@ -739,14 +774,22 @@ function shrinkImage(file){
 }
 
 /* ---------- BUDGET ---------- */
+// Key for "this week" = the Monday of the current week (ISO date string). Used to
+// tag a manual weekly-budget override so it auto-expires next week.
+function weekKey(dt){ const d=dt?new Date(dt):new Date(); d.setHours(0,0,0,0); const day=(d.getDay()+6)%7; d.setDate(d.getDate()-day); const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4); return z.toISOString().slice(0,10); }
 function monthInfo(){
   const now=new Date(),y=now.getFullYear(),m=now.getMonth();
   const spentMonth=(S.spend||[]).filter(s=>{const d=new Date(s.at);return d.getFullYear()===y&&d.getMonth()===m;}).reduce((a,s)=>a+s.total,0);
   const dim=new Date(y,m+1,0).getDate(); const daysLeft=dim-now.getDate()+1; const weeksLeft=Math.max(1,Math.ceil(daysLeft/7));
   const budget=S.settings.monthlyBudget||0; const remaining=budget-spentMonth;
-  const weekBudget=budget?Math.max(0,Math.round(remaining/weeksLeft)):0;
+  // Auto figure: what's left this month spread evenly over the weeks left.
+  const autoWeek=budget?Math.max(0,Math.round(remaining/weeksLeft)):0;
+  // Manual override applies only to the current week; next week it's ignored and we revert to autoWeek.
+  const ov=S.settings.weekBudget;
+  const weekManual=!!(budget&&ov&&ov.week===weekKey()&&isFinite(ov.amount));
+  const weekBudget=weekManual?Math.max(0,Math.round(ov.amount)):autoWeek;
   const weekAgo=Date.now()-7*864e5; const lastWeek=(S.spend||[]).filter(s=>s.at>=weekAgo).reduce((a,s)=>a+s.total,0);
-  return {budget,spentMonth,remaining,weekBudget,weeksLeft,lastWeek};
+  return {budget,spentMonth,remaining,weekBudget,autoWeek,weekManual,weeksLeft,lastWeek};
 }
 function renderBudget(){
   const z=$('#budgetZone'); z.innerHTML=''; const mi=monthInfo();
@@ -984,6 +1027,7 @@ function normalizeState(){
   S.cats.forEach(c=>{ if(!S.catOrder.includes(c.id)) S.catOrder.push(c.id); });
   S.list=S.list||[]; S.catalog=S.catalog||{}; S.meals=S.meals||{}; S.plan=S.plan||{}; S.overrides=S.overrides||{};
   S.requests=S.requests||[]; S.spend=S.spend||[]; if(S.session===undefined) S.session=null;
+  if(S.settings.weekBudget===undefined) S.settings.weekBudget=null;   // {week, amount} manual override, or null for auto
   if(!S.settings.members) S.settings.members=[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}];
   S.list.forEach(it=>{ if(!it.cat)it.cat=categorize(it.name); if(!it.unit)it.unit=guessUnit(it.name); });
   // re-file anything stuck in 'other' that the dictionary can now place (e.g. emojis added before this was supported).
