@@ -390,7 +390,7 @@ async function cloudPush(){
   if(!CLOUD) return; setSync('saving');
   try{
     const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?on_conflict=user_key`,{
-      method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},
+      method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates','x-shop-key':S.settings.shareKey||DEFAULT_KEY},
       body:JSON.stringify({user_key:S.settings.shareKey||DEFAULT_KEY,data:S,updated_at:new Date().toISOString()})});
     setSync(res.ok?'ok':'err');
   }catch(e){setSync('err');}
@@ -399,7 +399,7 @@ async function cloudPull(){
   if(!CLOUD) return null;
   try{
     const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(S.settings.shareKey||DEFAULT_KEY)}&select=data`,
-      {headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`}});
+      {headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'x-shop-key':S.settings.shareKey||DEFAULT_KEY}});
     if(!res.ok) return null; const rows=await res.json(); return rows[0]&&rows[0].data?rows[0].data:null;
   }catch(e){ return null; }
 }

@@ -16,15 +16,28 @@ create table if not exists public.shop_data (
 alter table public.shop_data enable row level security;
 
 -- The app uses the public anon key and identifies a household by its
--- share code (user_key). Same trust model as nudge_data. These policies
--- apply only to shop_data — other tables are unaffected.
+-- share code (user_key). The anon key alone is not a secret (it's
+-- shipped to the browser by design), so these policies additionally
+-- require the caller to send the matching share code in an
+-- 'x-shop-key' request header — only someone who already knows a
+-- household's share code can read or write that household's row.
+-- Applies only to shop_data — other tables are unaffected.
 drop policy if exists "shop anon read"   on public.shop_data;
 drop policy if exists "shop anon insert" on public.shop_data;
 drop policy if exists "shop anon update" on public.shop_data;
 
-create policy "shop anon read"   on public.shop_data for select using (true);
-create policy "shop anon insert" on public.shop_data for insert with check (true);
-create policy "shop anon update" on public.shop_data for update using (true) with check (true);
+create policy "shop anon read" on public.shop_data
+  for select
+  using (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'));
+
+create policy "shop anon insert" on public.shop_data
+  for insert
+  with check (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'));
+
+create policy "shop anon update" on public.shop_data
+  for update
+  using (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'))
+  with check (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'));
 
 -- Optional: keep updated_at fresh on every write.
 create or replace function public.shop_touch_updated_at()
