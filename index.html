@@ -683,11 +683,39 @@ function startShopPrompt(){
     $('#s_quick').onclick=()=>begin('quick');
   });
 }
+function confirmCheckout(){
+  const unticked=S.list.filter(it=>!it.checked);
+  if(!unticked.length){ finishShop(); return; }
+  renderCheckoutWarning();
+}
+function renderCheckoutWarning(){
+  const unticked=S.list.filter(it=>!it.checked);
+  if(!unticked.length){ finishShop(); return; }
+  const isJa=S.settings.lang==='ja';
+  openModal(`<h2>${isJa?'チェックされていない商品があります':'You still have unticked items'}</h2>
+    <p class="sub" style="margin:4px 0 12px;">${isJa?`${unticked.length}個がまだチェックされていません。ここでチェックするか、そのままお会計に進めます。`:`${unticked.length} item${unticked.length===1?'':'s'} not ticked off yet. Tick them here, or continue to checkout anyway.`}</p>
+    <div id="co_warn_list"></div>
+    <button class="bigbtn" id="co_continue" style="margin-top:12px;">${isJa?'そのままお会計に進む':'Continue to checkout anyway'}</button>
+    <button class="bigbtn ghost" id="co_cancel" style="margin-top:8px;">${isJa?'キャンセル':'Cancel'}</button>`,()=>{
+    const listZ=$('#co_warn_list'); const card=document.createElement('div'); card.className='card';
+    unticked.forEach(it=>{
+      const row=rowEl(it);
+      const chk=row.querySelector('.check');
+      chk.onclick=()=>{ toggleCheck(it,row); setTimeout(renderCheckoutWarning,350); };
+      card.appendChild(row);
+    });
+    listZ.appendChild(card);
+    $('#co_continue').onclick=()=>{ closeModal(); finishShop(); };
+    $('#co_cancel').onclick=closeModal;
+  });
+}
 function finishShop(){
   const spent=S.list.filter(i=>i.checked).reduce((a,it)=>a+priceOf(it)*it.qty,0);
   const est=S.list.reduce((a,it)=>a+priceOf(it)*it.qty,0);
   S.spend.push({at:Date.now(),total:spent||est,type:S.session?S.session.type:'weekly'});
-  S.session=null; stopPolling(); save();
+  S.session=null; stopPolling();
+  S.list=S.list.filter(x=>!x.checked);
+  save();
   openModal(`<div class="checkout-emoji">🏁</div>
     <h2>${S.settings.lang==='ja'?'お会計へどうぞ！':'Head to checkout!'}</h2>
     <div class="sub" style="margin-bottom:4px;">${S.settings.lang==='ja'?'お会計の目安':'Estimated total'}</div>
@@ -1006,7 +1034,7 @@ function bind(){
   $('#aisleSw').onclick=()=>{S.settings.aisle=!S.settings.aisle; save(); renderList();};
   $('#aisleSw').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); $('#aisleSw').click();}});
   $('#freqBtn').onclick=openFreq;
-  $('#checkoutBtn').onclick=()=>{ if(!S.session||!S.session.active){ S.session={active:true,type:S.settings.aisle?'weekly':'quick',startedAt:Date.now()}; save(); } finishShop(); };
+  $('#checkoutBtn').onclick=()=>{ if(!S.session||!S.session.active){ S.session={active:true,type:S.settings.aisle?'weekly':'quick',startedAt:Date.now()}; save(); } confirmCheckout(); };
   $('#buildListBtn').onclick=buildListFromPlan;
   $('#newMealBtn').onclick=()=>openMealEdit(null);
   $('#addAisleBtn').onclick=addAisle;
