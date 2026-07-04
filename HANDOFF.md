@@ -1,0 +1,209 @@
+# Supermarket Shopping — Handoff Document
+
+*Last updated: 2026-06-25 · v2*
+
+---
+
+## What this app is
+
+A PWA (Progressive Web App) built for Noah's mum to manage a shared family supermarket list. Noah (on his iPhone) can add items and send family requests with photos. Mum (on her iPhone) sees everything in real time and can tick off items as she shops. State is shared via Supabase, with a local-first fallback.
+
+**Live URL:** `https://noshnoshnoah999.github.io/mum-shop/`
+
+---
+
+## Tech stack
+
+| Layer | Detail |
+|---|---|
+| Frontend | Vanilla JS + HTML + CSS, **single file** (`index.html`) — no build step, no framework |
+| Hosting | GitHub Pages (`noshnoshnoah999/mum-shop` repo) |
+| Sync | Supabase REST API (shared project `epaiazxcdcseijkhrncm`, table `shop_data`) |
+| Offline | Service worker (`sw.js`) — network-first for HTML/JS, cache fallback |
+| State | `localStorage('shopping_state_v1')` as primary store; Supabase as cloud mirror |
+| Identity | `localStorage('shop_role')` — per-device, not synced (`'primary'` = Mum, `'secondary'` = Noah) |
+
+Architecture deliberately mirrors **Nudge** (same repo, same Supabase project). No npm, no bundler.
+
+---
+
+## File map
+
+```
+mum-shop/
+├── index.html          ← entire app (CSS + HTML + JS, ~1500 lines)
+├── manifest.json       ← PWA manifest (name, icons, theme colour)
+├── sw.js               ← service worker (network-first, cache fallback)
+├── make_icons.py       ← regenerates PNG icons (requires Pillow)
+├── supabase_setup.sql  ← run once in Supabase SQL editor to create shop_data table
+├── icon-*.png          ← generated icons (192, 512, maskable-512, 180, 1024)
+└── HANDOFF.md          ← this file
+```
+
+---
+
+## State shape (`S`)
+
+```js
+{
+  list: [],          // active shopping items
+  catalog: {},       // name → {name, cat, price, unit, count} — price memory
+  meals: {},         // id → {name, ings:[]} — saved meal recipes
+  plan: {},          // "YYYY-Www-1..7" → {meal:id, items:[]}
+  overrides: {},     // norm(name) → category id — manual category corrections
+  cats: [],          // array of category objects (order = aisle order)
+  catOrder: [],      // legacy ordering array
+  requests: [],      // family photo requests [{id, from, name, photo, status, note}]
+  spend: [],         // checkout history [{total, ts}] — used for budget graph
+  session: null,     // current checkout session id
+  settings: {
+    aisle: true,          // toggle: sort list by aisle
+    lang: 'en',           // 'en' | 'ja'
+    currency: '¥',
+    store: 'ヤオコー新浦安店',
+    shareKey: 'shop-mum-7c1e2f04',  // Supabase row key — same on both phones
+    monthlyBudget: 0,
+    members: [{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}]
+  },
+  updatedAt: 0       // epoch ms — used for last-write-wins merge
+}
+```
+
+---
+
+## Tabs
+
+| Tab | View id | What it does |
+|---|---|---|
+| List 🛒 | `#view-list` | Main shopping list + add bar + family requests + checkout |
+| Plan 📅 | `#view-plan` | Weekly meal planner + monthly budget tracker |
+| Meals 🍳 | `#view-meals` | Saved meal recipes library |
+| Settings ⚙️ | `#view-set` | Language, store, currency, budget, aisle order, price list, sync |
+
+---
+
+## Key features
+
+### Shopping list
+- Items grouped by aisle with a colour stripe on the left edge
+- Ticking off an item with **no saved price** opens a modal: *"How much was it?"* — saves the price to `S.catalog` so it pre-fills next time. Skip skips; Enter triggers save.
+- Ticking off an item **with a saved price** ticks off instantly (slide-out animation)
+- Undo button appears for ~5 s after a tick
+- "Frequently bought" chip shows catalog items not on the current list
+- Aisle-order toggle sorts items by `catOrder` sequence
+
+### Category / aisle system
+- 14 built-in aisles (`produce`, `fish`, `meat`, `deli`, `bakery`, `tofu`, `dairy`, `grocery`, `seasoning`, `snacks`, `drinks`, `frozen`, `household`, `other`)
+- `categorize(name)` checks in priority order:
+  1. `S.overrides[norm(name)]` — manual corrections (permanent, never overwritten)
+  2. `EMOJI_CAT` — 90+ emoji → category mappings (e.g. 🍆 → produce)
+  3. `RULES` — bilingual keyword substring matching
+  4. Falls back to `'other'`
+- On state load, `normalizeState()` re-files any `cat==='other'` items that can now be placed (without touching manual overrides)
+- Card CSS has `overflow:hidden` so the absolutely-positioned colour stripe clips to rounded corners
+
+### Price memory
+- `S.catalog[norm(name)]` stores the last known price and unit
+- `priceOf(it)` resolves: item's own price → catalog price → 0
+- `setPrice(it, val)` updates both `it.price` and `S.catalog`
+- Prices shown inline, tappable to edit
+
+### Family requests (Noah → Mum)
+- Noah sends a photo request via camera or file picker; stored in `S.requests` as base64
+- Mum sees pending requests above the list; tapping a photo opens a full-size lightbox
+- Mum can approve (adds to list) or reject (with optional note)
+- Noah sees his sent requests with live status (pending / ✓ approved / ✗ rejected + Mum's note)
+- Noah's "My requests" card has a **Clear** button that removes only his own requests
+- Request photos stored as base64 in Supabase — no separate file storage needed
+
+### Budget tracker (Plan tab)
+- Monthly budget set in Settings
+- `S.spend` array accumulates totals from each checkout session
+- "Clear spend history" button available if `S.spend` is non-empty
+- Bar chart shows spend vs budget; goes red when over
+
+### Meal planner (Plan tab)
+- Days Mon–Sun; each day can have a saved meal assigned
+- "Add planned meals to list" button collects all ingredients and bulk-adds to `S.list`
+
+### Sync
+- `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce)
+- `cloudPush()` → `POST` to Supabase with `Prefer: resolution=merge-duplicates`
+- Polling every 30 s via `cloudPull()` — last-write-wins by `updatedAt`
+- Share code in Settings — changing it switches the Supabase row key (family uses same default `shop-mum-7c1e2f04`)
+- Sync indicator pill in header: `●` green = ok, orange = saving, red = error
+
+---
+
+## Theme (mocha / brown)
+
+CSS variables in `:root`:
+
+```css
+--bg: #e8d9c8;          /* warm tan background */
+--card: #f5ede0;        /* warm cream card surface */
+--ink: #2c2218;         /* dark brown text */
+--muted: #8a7a6a;       /* mid-brown secondary text */
+--line: #d5c4ae;        /* warm dividers */
+--accent: #7a5640;      /* brand mocha brown */
+--accent-d: #5a3d2b;    /* darker mocha */
+--accent-soft: #ddc9b0; /* mocha tint */
+--coral: #c4622f;       /* warning / delete */
+--warn: #f2e2d0;        /* warning background */
+--gold: #bb8a1e;        /* price highlights */
+```
+
+Icons regenerated with `python3 make_icons.py` (requires `pip install Pillow`).
+
+---
+
+## Supabase setup
+
+The `shop_data` table must exist in project `epaiazxcdcseijkhrncm`. Run `supabase_setup.sql` once in the Supabase SQL editor if the table doesn't exist. This is required for cross-device sync. Without it the app works locally on one device only.
+
+Schema:
+```sql
+CREATE TABLE shop_data (
+  user_key  text PRIMARY KEY,
+  data      jsonb NOT NULL,
+  updated_at timestamptz DEFAULT now()
+);
+-- RLS: allow anon read/write for matching user_key
+```
+
+The anon key is baked into `index.html` (line ~256). RLS is the only access control — the share key is the "password".
+
+---
+
+## Deployment
+
+```bash
+# Any change — just push to main:
+git add index.html          # (or manifest.json, icons, etc.)
+git commit -m "..."
+git push
+# GitHub Pages deploys automatically in ~1 min
+```
+
+The service worker caches the app shell. Users must pull-to-refresh or force-reload once to pick up a new version.
+
+---
+
+## Pending / known gaps
+
+| Item | Notes |
+|---|---|
+| **Supabase table setup** | Must run `supabase_setup.sql` if starting fresh. Without it, sync returns 404. |
+| **Base64 photo storage** | Large request photos bloat the Supabase row. Fine for now (a few images at a time), but could hit Supabase's 1 MB row limit if requests accumulate. Clear requests regularly. |
+| **No auth** | Access control is share-key only. Fine for a family app. |
+| **iOS PWA install** | Must use Safari → Share → Add to Home Screen. Chrome on iOS won't install PWAs. |
+
+---
+
+## Architecture notes
+
+- **Single file** is intentional — matches Nudge's pattern. Easy to deploy, easy to read end-to-end.
+- `normalizeState()` runs on every load and is the migration layer — add new fields with defaults there.
+- `renderList()` is the main render function; it calls `renderRequests()`, `renderSessions()`, `renderDone()` etc.
+- Modal system: `openModal(html, setup, center)` + `closeModal()` — one modal at a time, stacked in `#modalRoot`.
+- i18n: `I18N` object + `T(key)` function + `data-t` attributes on static HTML elements. Language toggled in Settings.
