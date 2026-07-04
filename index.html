@@ -226,7 +226,11 @@
     <button class="bigbtn ghost" id="addAisleBtn" style="margin-top:10px;"><span class="ic">＋</span><span data-t="addAisle">Add an aisle</span></button>
 
     <div class="sec-title" data-t="pricesTitle">SAVED PRICES</div>
-    <div class="card" id="priceBody"></div>
+    <details class="donefold" id="priceFold">
+      <summary id="priceFoldSummary">Saved prices</summary>
+      <input type="text" id="priceSearch" style="width:100%;height:42px;margin-bottom:8px;">
+      <div class="card" id="priceBody"></div>
+    </details>
 
     <div class="sec-title" data-t="syncTitle">SYNC & DATA</div>
     <div class="card">
@@ -953,14 +957,25 @@ function renderSettings(){
     ob.appendChild(r);
   });
   // prices
-  const pb=$('#priceBody'); pb.innerHTML='';
-  const cats=Object.values(S.catalog).sort((a,b)=>a.name.localeCompare(b.name));
-  if(!cats.length){ pb.innerHTML=`<div class="empty" style="padding:24px;">${S.settings.lang==='ja'?'値段を入れると、ここに保存されます。':'Prices you enter while shopping are saved here.'}</div>`; }
-  cats.forEach(c=>{const r=document.createElement('div'); r.className='set-row';
-    r.innerHTML=`<span class="lbl">${esc(c.name)} <span class="sub">${esc(catName(c.cat))}</span></span><span style="display:flex;align-items:center;gap:6px;">${cur()}<input type="number" inputmode="numeric" min="0" value="${c.price||''}" style="width:88px;height:40px;text-align:right;" data-pn="${esc(norm(c.name))}"><button class="del" data-del="${esc(norm(c.name))}">×</button></span>`;
-    r.querySelector('[data-pn]').onchange=e=>{c.price=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
-    r.querySelector('[data-del]').onclick=()=>{delete S.catalog[norm(c.name)]; save(); renderSettings();};
-    pb.appendChild(r);});
+  const allCats=Object.values(S.catalog).sort((a,b)=>a.name.localeCompare(b.name));
+  const priceFoldSummary=$('#priceFoldSummary');
+  if(priceFoldSummary) priceFoldSummary.textContent=(S.settings.lang==='ja'?'保存された値段 ':'Saved prices ')+`(${allCats.length}) ▾`;
+  const priceSearchEl=$('#priceSearch');
+  if(priceSearchEl) priceSearchEl.placeholder=S.settings.lang==='ja'?'値段を検索…':'Search saved prices…';
+  const renderPriceBody=()=>{
+    const pb=$('#priceBody'); if(!pb) return; pb.innerHTML='';
+    const q=norm((priceSearchEl&&priceSearchEl.value)||'');
+    const cats=q?allCats.filter(c=>norm(c.name).includes(q)):allCats;
+    if(!allCats.length){ pb.innerHTML=`<div class="empty" style="padding:24px;">${S.settings.lang==='ja'?'値段を入れると、ここに保存されます。':'Prices you enter while shopping are saved here.'}</div>`; return; }
+    if(!cats.length){ pb.innerHTML=`<div class="empty" style="padding:24px;">${S.settings.lang==='ja'?'見つかりません':'No matches'}</div>`; return; }
+    cats.forEach(c=>{const r=document.createElement('div'); r.className='set-row';
+      r.innerHTML=`<span class="lbl">${esc(c.name)} <span class="sub">${esc(catName(c.cat))}</span></span><span style="display:flex;align-items:center;gap:6px;">${cur()}<input type="number" inputmode="numeric" min="0" value="${c.price||''}" style="width:88px;height:40px;text-align:right;" data-pn="${esc(norm(c.name))}"><button class="del" data-del="${esc(norm(c.name))}">×</button></span>`;
+      r.querySelector('[data-pn]').onchange=e=>{c.price=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
+      r.querySelector('[data-del]').onclick=()=>{delete S.catalog[norm(c.name)]; save(); renderSettings();};
+      pb.appendChild(r);});
+  };
+  renderPriceBody();
+  if(priceSearchEl) priceSearchEl.oninput=renderPriceBody;
 }
 function addAisle(){
   const palette=['#639922','#378add','#d4537e','#ba7517','#7f77dd','#1d9e9e','#d6608a','#3fa7d6','#bb8a1e'];
