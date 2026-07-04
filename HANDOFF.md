@@ -63,6 +63,7 @@ mum-shop/
     store: 'ヤオコー新浦安店',
     shareKey: 'shop-mum-7c1e2f04',  // Supabase row key — same on both phones
     monthlyBudget: 0,
+    weekBudget: null,     // {week:'YYYY-MM-DD'(Mon), amount} manual override for THIS week, else null=auto
     members: [{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}]
   },
   updatedAt: 0       // epoch ms — used for last-write-wins merge
@@ -121,6 +122,12 @@ mum-shop/
 - `S.spend` array accumulates totals from each checkout session
 - "Clear spend history" button available if `S.spend` is non-empty
 - Bar chart shows spend vs budget; goes red when over
+
+### Weekly food budget (2026-07-04)
+- `monthInfo()` returns `autoWeek` = (monthly budget − month's checked-out spend) ÷ weeks left, plus `weekBudget` (the value actually shown), `weekManual` (bool), and `weeksLeft`.
+- **Manual override:** `S.settings.weekBudget = {week, amount}` where `week` is `weekKey()` (the Monday of the week, ISO date). `monthInfo()` uses the override only when `ov.week === weekKey()`, so it **auto-reverts the following week** back to `autoWeek`. Monthly totals are never affected by the override (they stay checkout-driven) — so the month self-balances off actual spend.
+- **List tab:** `renderWeekBudget()` renders a "This week's budget" card in `#weekBudgetZone` with an Edit button (`editWeekBudgetPrompt` → number input + "Reset to auto"). The card is **hidden while a shop session is active** (`S.session.active`) and returns after checkout. The Plan tab's weekly metric reads the same `mi.weekBudget`, so both stay consistent.
+- `weekKey(dt?)` helper: Monday-of-week ISO date string; self-contained (doesn't depend on `iso()`).
 
 ### Meal planner (Plan tab)
 - Days Mon–Sun; each day can have a saved meal assigned
