@@ -12,9 +12,9 @@
 <title>Supermarket Shopping</title>
 <style>
   :root{
-    --bg:#f4ede4; --card:#fffdfa; --ink:#2c2218; --muted:#988b7c; --line:#e7dccd;
-    --accent:#7a5640; --accent-d:#5a3d2b; --accent-soft:#efe3d6;
-    --coral:#c4622f; --warn:#f8ece1; --gold:#bb8a1e;
+    --bg:#e8d9c8; --card:#f5ede0; --ink:#2c2218; --muted:#8a7a6a; --line:#d5c4ae;
+    --accent:#7a5640; --accent-d:#5a3d2b; --accent-soft:#ddc9b0;
+    --coral:#c4622f; --warn:#f2e2d0; --gold:#bb8a1e;
     --radius:16px; --tap:50px;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -26,7 +26,7 @@
     -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
   }
   .wrap{max-width:580px; margin:0 auto; padding:0 14px;}
-  header{position:sticky; top:0; z-index:30; background:linear-gradient(var(--bg) 70%, rgba(244,237,228,0)); padding:calc(10px + env(safe-area-inset-top)) 0 6px;}
+  header{position:sticky; top:0; z-index:30; background:linear-gradient(var(--bg) 70%, rgba(232,217,200,0)); padding:calc(10px + env(safe-area-inset-top)) 0 6px;}
   .hrow{display:flex; align-items:center; justify-content:space-between;}
   header h1{font-size:26px; margin:0; font-weight:800; letter-spacing:-.02em;}
   .datetime{font-size:13px; color:var(--muted); font-weight:600; margin-top:1px;}
@@ -37,7 +37,7 @@
   @keyframes slideout{to{opacity:0; transform:translateX(40px); max-height:0; padding-top:0; padding-bottom:0; margin:0;}}
   @keyframes rise{from{transform:translateY(40px); opacity:.5;} to{transform:none; opacity:1;}}
 
-  nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:40; background:rgba(255,255,255,.94); backdrop-filter:saturate(180%) blur(14px); border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom);}
+  nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:40; background:rgba(220,200,178,.96); backdrop-filter:saturate(180%) blur(14px); border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom);}
   nav.tabs button{flex:1; background:none; border:0; padding:10px 0 8px; color:var(--muted); font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; transition:.15s;}
   nav.tabs button .ic{font-size:23px; line-height:1; transition:transform .15s;}
   nav.tabs button.on{color:var(--accent-d);} nav.tabs button.on .ic{transform:translateY(-1px) scale(1.08);}
