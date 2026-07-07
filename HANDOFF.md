@@ -1,6 +1,6 @@
 # Supermarket Shopping — Handoff Document
 
-*Last updated: 2026-06-25 · v2*
+*Last updated: 2026-07-07 · v3*
 
 ---
 
@@ -56,6 +56,10 @@ mum-shop/
   requests: [],      // family photo requests [{id, from, name, photo, status, note}]
   spend: [],         // checkout history [{total, ts}] — used for budget graph
   session: null,     // current checkout session id
+  schedule: {        // Noah's obento/return-time/status weekly schedule for Mum
+    template: {},    // Mon..Sun → {status:[], bento:bool, homeTime:'HH:MM'} — repeats every week
+    weeks: {}         // weekKey() → {Mon:{...override...}, ...} — per-day overrides for one specific week only
+  },
   settings: {
     aisle: true,          // toggle: sort list by aisle
     lang: 'en',           // 'en' | 'ja'
@@ -79,6 +83,7 @@ mum-shop/
 | List 🛒 | `#view-list` | Main shopping list + add bar + family requests + checkout |
 | Plan 📅 | `#view-plan` | Weekly meal planner + monthly budget tracker |
 | Meals 🍳 | `#view-meals` | Saved meal recipes library |
+| Schedule 📋 | `#view-sched` | Noah's weekly obento/return-time/status schedule for Mum (2026-07-07) |
 | Settings ⚙️ | `#view-set` | Language, store, currency, budget, aisle order, price list, sync |
 
 ---
@@ -132,6 +137,16 @@ mum-shop/
 ### Meal planner (Plan tab)
 - Days Mon–Sun; each day can have a saved meal assigned
 - "Add planned meals to list" button collects all ingredients and bulk-adds to `S.list`
+
+### Schedule tab (2026-07-07)
+Lets Noah tell Mum his weekly pattern (bento days, return time, school/study/work status) so she can plan meals and shopping.
+- **Data:** `S.schedule.template` (Mon..Sun defaults) + `S.schedule.weeks[weekKey()]` (per-week overrides). `scheduleDayFor(wk, day)` resolves override-first, falls back to template. Reuses the existing `weekKey()` helper (Monday-of-week ISO date) from the budget feature, so overrides auto-scope to "this specific week" the same way the budget override does.
+- **Per-day fields:** `status` (array — multi-select of `School` / `Study at home` / `Work`, a day can have more than one), `bento` (bool), `homeTime` (string `'HH:MM'` or `''` if unset).
+- **Permissions:** `canEditSchedule()` checks whether the current device's `ROLE` (a member *name*, e.g. `'Noah'`) matches a member in `S.settings.members` with `role==='secondary'`. Only that device gets edit buttons ("Edit this day", "Reset to usual template"). Any other role — including unknown/未設定 — renders read-only. This is a safer default than the existing `isPrimary` check in `renderRequests()` (which defaults *unset* role to primary); schedule editing defaults unset/unknown to **no edit rights**.
+- **UI:** two card lists — "Weekly template" (the repeating pattern, editable by Noah) and "This week" (template + any overrides, today's card highlighted via the existing `.day.today` style, overridden days get a "CHANGED" tag). Editing opens a modal (`openScheduleEdit`) with tappable status chips, a bento toggle switch, and a time input.
+- **Migration:** `normalizeState()` adds `S.schedule` with defaults if missing entirely, and defensively coerces malformed template/override entries (non-array `status`, non-boolean `bento`, junk day keys) rather than trusting old/foreign synced state.
+- **English only** — not yet wired into the `I18N`/`data-t` system. If Mum's phone is set to Japanese, this tab's labels stay in English (was an explicit scope decision, not an oversight).
+- Tested locally via jsdom (no headless Chrome available in this sandbox) — data model, migration safety, override-resolution, edit-permission gating, and the full modal save/reset flow all verified with zero runtime JS errors before commit.
 
 ### Sync
 - `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce)
