@@ -1,6 +1,6 @@
 # Supermarket Shopping — Handoff Document
 
-*Last updated: 2026-07-07 · v3*
+*Last updated: 2026-08-23 · v4*
 
 ---
 
@@ -22,6 +22,7 @@ A PWA (Progressive Web App) built for Noah's mum to manage a shared family super
 | Offline | Service worker (`sw.js`) — network-first for HTML/JS, cache fallback |
 | State | `localStorage('shopping_state_v1')` as primary store; Supabase as cloud mirror |
 | Identity | `localStorage('shop_role')` — per-device, not synced (`'primary'` = Mum, `'secondary'` = Noah) |
+| Access control | Household **share code** — generated per household, never in source. See *Share code & threat model* below. |
 
 Architecture deliberately mirrors **Nudge** (same repo, same Supabase project). No npm, no bundler.
 
@@ -65,7 +66,7 @@ mum-shop/
     lang: 'en',           // 'en' | 'ja'
     currency: '¥',
     store: 'ヤオコー新浦安店',
-    shareKey: 'shop-mum-7c1e2f04',  // Supabase row key — same on both phones
+    shareKey: '',         // Supabase row key — generated per household, typed into phone 2. '' = no cloud sync
     monthlyBudget: 0,
     weekBudget: null,     // {week:'YYYY-MM-DD'(Mon), amount} manual override for THIS week, else null=auto
     members: [{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}]
@@ -150,10 +151,42 @@ Lets Noah tell Mum his weekly pattern (bento days, return time, school/study/wor
 
 ### Sync
 - `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce)
-- `cloudPush()` → `POST` to Supabase with `Prefer: resolution=merge-duplicates`
-- Polling every 30 s via `cloudPull()` — last-write-wins by `updatedAt`
-- Share code in Settings — changing it switches the Supabase row key (family uses same default `shop-mum-7c1e2f04`)
-- Sync indicator pill in header: `●` green = ok, orange = saving, red = error
+- `cloudPush()` / `cloudPull()` → Supabase REST, `Prefer: resolution=merge-duplicates`; both no-op unless `canSync()` (cloud configured **and** a usable share code present)
+- **Polling is not continuous.** `startPolling()` runs `cloudPull()` every **5 s**, and only while a shop session is active (`S.session.active`). Outside a session there is exactly one pull, at boot. So "real-time cross-offs" only works for a device that has a session running. (An earlier version of this doc claimed 30 s background polling — that was never true.)
+- Last-write-wins by `updatedAt`
+- Sync pill in header: `Synced` / `Saving…` / `Offline` / **`Sync off ▸`** (no usable code — tap it to open setup)
+
+### Share code & threat model (2026-08-23)
+
+The share code is the **only** thing protecting a household's row, so it must never
+appear in `index.html` — that file is served publicly by GitHub Pages, and anything
+in it is readable by anyone who opens the site.
+
+- `newShareKey()` generates 20 chars from a 30-char ambiguity-free alphabet
+  (`23456789ABCDEFGHJKMNPQRSTVWXYZ`, no `0/O/1/I/L`) via `crypto.getRandomValues`,
+  rejection-sampled to avoid modulo bias — ~98 bits, formatted `XXXX-XXXX-XXXX-XXXX-XXXX`.
+- **Rollout is manual by design:** one phone taps *Create a new code*, the code is
+  displayed, and it is typed into the other phone by hand. It is deliberately never
+  put in a link, a message, or a chat.
+- `BURNED_KEYS` lists codes that shipped inside a public build. `shareKey()` returns
+  `''` for any of them, so a device still holding one is treated as having no code:
+  sync stays off, the pill reads `Sync off ▸`, and a rotation modal opens on boot.
+  The join box refuses to accept a burned code.
+- `normShareKey()` upper-cases and re-groups input, so a code typed in lowercase or
+  without dashes still matches.
+- Joining a code that already has a row **replaces this phone's list** with the shared
+  one (confirmed first). Joining an unused code seeds a new row from local state.
+- Local data is never lost by rotating: localStorage is the source of truth and
+  `save()` pushes it up under the new code.
+- `<meta name="robots" content="noindex, nofollow">` keeps the site out of search results.
+
+**Untrusted input.** Everything in the synced row comes from whoever holds the code,
+so it is treated as hostile: `safePhoto()` accepts only
+`data:image/(png|jpe?g|gif|webp);base64,…` under 8 MB and returns `''` for anything
+else, and the result is `esc()`-ed before it reaches a `src`. Before 2026-08-23,
+`r.photo` was interpolated raw into `src="${r.photo}"` in `renderRequests()` (both
+branches) and `openPhoto()` — a write to the row could run script in Mum's app.
+`esc()` now also escapes `'`, and the user-entered aisle emoji `c.em` is escaped.
 
 ---
 
@@ -193,7 +226,12 @@ CREATE TABLE shop_data (
 -- RLS: allow anon read/write for matching user_key
 ```
 
-The anon key is baked into `index.html` (line ~256). RLS is the only access control — the share key is the "password".
+The anon key is baked into `index.html` — that is by design, it is a public
+identifier, not a secret. RLS is the real access control and it requires the caller
+to send a matching `x-shop-key` header, so knowing the anon key alone gets you
+nothing. The share code **is** the password, which is exactly why it is no longer in
+this repo. `supabase_rotate_cleanup.sql` deletes the old published-code row; run it
+once after both phones are on the new code.
 
 ---
 
@@ -217,7 +255,8 @@ The service worker caches the app shell. Users must pull-to-refresh or force-rel
 |---|---|
 | **Supabase table setup** | Must run `supabase_setup.sql` if starting fresh. Without it, sync returns 404. |
 | **Base64 photo storage** | Large request photos bloat the Supabase row. Fine for now (a few images at a time), but could hit Supabase's 1 MB row limit if requests accumulate. Clear requests regularly. |
-| **No auth** | Access control is share-key only. Fine for a family app. |
+| **No auth** | Access control is share-code only — no accounts. Acceptable for a family app *provided the code stays off the internet*. Anyone holding it has full read/write on the row. |
+| **Manual code entry** | Rotating means typing ~24 characters into the second phone. Deliberate: a join link would put the code in a messaging app. |
 | **iOS PWA install** | Must use Safari → Share → Add to Home Screen. Chrome on iOS won't install PWAs. |
 
 ---

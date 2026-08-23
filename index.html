@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Supermarket Shopping" />
+<meta name="robots" content="noindex, nofollow" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icon-180.png" />
 <title>Supermarket Shopping</title>
@@ -261,11 +262,16 @@
     <div class="sec-title" data-t="syncTitle">SYNC & DATA</div>
     <div class="card">
       <div class="set-row"><span class="lbl"><span data-t="cloud">Cloud sync</span><div class="sub" id="syncInfo"></div></span><span id="syncDot">●</span></div>
-      <div class="set-row" style="display:block;"><span class="lbl" data-t="shareCode">Share code (same on both phones)</span><input type="text" id="shareInp" style="width:100%;height:42px;margin-top:8px;font-family:monospace;font-size:13px;" /></div>
+      <div class="set-row" style="display:block;">
+        <span class="lbl" data-t="shareCode">Share code (same on both phones)</span>
+        <div id="shareCodeView" style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:800;letter-spacing:.04em;word-break:break-all;"></div>
+        <p class="sub" id="shareCodeHint" style="margin:6px 0 0;"></p>
+      </div>
+      <div class="set-row"><button class="bigbtn ghost" id="shareSetupBtn">Set up / change share code</button></div>
       <div class="set-row"><button class="bigbtn ghost" id="reloadBtn" data-t="reloadCloud">Reload from cloud</button></div>
       <div class="set-row"><button class="bigbtn ghost" style="color:var(--coral);border-color:#f0d8cd;" id="resetBtn" data-t="reset">Reset everything</button></div>
     </div>
-    <p class="sub" style="text-align:center; margin:16px 0;">Supermarket Shopping · v2</p>
+    <p class="sub" style="text-align:center; margin:16px 0;">Supermarket Shopping · v4</p>
   </section>
 </div>
 
@@ -288,7 +294,29 @@ const SUPABASE = {
   url:'https://epaiazxcdcseijkhrncm.supabase.co',
   anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwYWlhenhjZGNzZWlqa2hybmNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwMjQ0MzQsImV4cCI6MjA5MjYwMDQzNH0.h2t_kFLZ_YPvuJlzPPiyXVbOnW4Ub_52hdaYosMoOus'
 };
-const DEFAULT_KEY='shop-mum-7c1e2f04';
+/* ---------- household share code ----------
+   The share code is the ONLY thing protecting this household's cloud row, so it
+   must never be hard-coded here: index.html is served publicly from GitHub Pages,
+   and anything in this file is readable by anyone who opens the site. Codes are
+   generated per household with crypto.getRandomValues and typed into the second
+   phone by hand. Codes in BURNED_KEYS shipped inside a public build and are
+   treated as no key at all - sync stays off until the household rotates. */
+const BURNED_KEYS=['shop-mum-7c1e2f04'];
+const SK_ALPHA='23456789ABCDEFGHJKMNPQRSTVWXYZ';   // no 0/O/1/I/L - easier to read off a phone screen
+function isBurned(k){ return BURNED_KEYS.includes(String(k||'').trim().toLowerCase()); }
+function groupKey(x){ return x.replace(/(.{4})(?=.)/g,'$1-'); }
+function normShareKey(v){ const x=String(v||'').toUpperCase().replace(/[^0-9A-Z]/g,''); return x?groupKey(x):''; }
+function newShareKey(){
+  if(!(typeof crypto!=='undefined'&&crypto.getRandomValues)) return '';
+  const out=[],buf=new Uint8Array(32);
+  while(out.length<20){ crypto.getRandomValues(buf);
+    for(let i=0;i<buf.length&&out.length<20;i++){ const b=buf[i]; if(b<240) out.push(SK_ALPHA[b%30]); } }
+  return groupKey(out.join(''));
+}
+/* The usable key, or '' when there is not one (never set, or a burned code). */
+function shareKey(){ const k=String((S&&S.settings&&S.settings.shareKey)||'').trim(); return (!k||isBurned(k))?'':k; }
+function canSync(){ return CLOUD&&!!shareKey(); }
+function needsShareSetup(){ return CLOUD&&!shareKey(); }
 const CLOUD=!!(SUPABASE.url&&SUPABASE.anon);
 const LS_KEY='shopping_state_v1';
 const ROLE_KEY='shop_role';   // per-device identity (not synced)
@@ -363,7 +391,7 @@ function blank(){
     catOrder: DEFAULT_CATS.map(c=>c.id),
     requests:[], spend:[], session:null,
     schedule: blankSchedule(),
-    settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:DEFAULT_KEY, monthlyBudget:0, weekBudget:null,
+    settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:'', monthlyBudget:0, weekBudget:null,
                members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}] },
     updatedAt:0
   };
@@ -372,7 +400,12 @@ const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const norm=s=>(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Request photos arrive through the shared cloud row, so they are untrusted:
+   accept only a plain base64 image data URL, and escape it before it hits src. */
+function safePhoto(src){
+  return (typeof src==='string'&&src.length<8e6&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))?src:'';
+}
 const cur=()=>S.settings.currency;
 const money=n=>cur()+(Math.round(n||0)).toLocaleString();
 function catObj(id){ return (S.cats||DEFAULT_CATS).find(c=>c.id===id)||(S.cats||DEFAULT_CATS).find(c=>c.id==='other'); }
@@ -425,29 +458,88 @@ function save(push=true){
 }
 function loadLocal(){ try{const r=localStorage.getItem(LS_KEY); if(r) return JSON.parse(r);}catch(e){} return null; }
 async function cloudPush(){
-  if(!CLOUD) return; setSync('saving');
+  const key=shareKey(); if(!CLOUD||!key) return; setSync('saving');
   try{
     const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?on_conflict=user_key`,{
-      method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates','x-shop-key':S.settings.shareKey||DEFAULT_KEY},
-      body:JSON.stringify({user_key:S.settings.shareKey||DEFAULT_KEY,data:S,updated_at:new Date().toISOString()})});
+      method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates','x-shop-key':key},
+      body:JSON.stringify({user_key:key,data:S,updated_at:new Date().toISOString()})});
     setSync(res.ok?'ok':'err');
   }catch(e){setSync('err');}
 }
-async function cloudPull(){
-  if(!CLOUD) return null;
+async function cloudPull(keyOverride){
+  const key=keyOverride||shareKey(); if(!CLOUD||!key) return null;
   try{
-    const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(S.settings.shareKey||DEFAULT_KEY)}&select=data`,
-      {headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'x-shop-key':S.settings.shareKey||DEFAULT_KEY}});
+    const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(key)}&select=data`,
+      {headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'x-shop-key':key}});
     if(!res.ok) return null; const rows=await res.json(); return rows[0]&&rows[0].data?rows[0].data:null;
   }catch(e){ return null; }
 }
 function setSync(state){
   const pill=$('#syncPill'),dot=$('#syncDot'),info=$('#syncInfo');
-  const map={saving:['Saving…','#988b7c'],ok:['Synced','#5a3d2b'],err:['Offline','#c4622f'],off:['Local only','#988b7c']};
+  const ja=!!(S&&S.settings&&S.settings.lang==='ja');
+  if(CLOUD&&!shareKey()) state='nokey';   // no usable code: never claim we are synced
+  const map={saving:['Saving…','#988b7c'],ok:['Synced','#5a3d2b'],err:['Offline','#c4622f'],off:['Local only','#988b7c'],
+             nokey:[ja?'同期オフ ▸':'Sync off ▸','#c4622f']};
   const [txt,col]=CLOUD?(map[state]||map.off):map.off;
-  if(pill){pill.textContent=txt; pill.style.color=col;}
+  if(pill){ pill.textContent=txt; pill.style.color=col;
+    pill.style.cursor=(state==='nokey')?'pointer':'default';
+    pill.onclick=(state==='nokey')?(()=>openShareSetup()):null; }
   if(dot) dot.style.color=col;
-  if(info) info.textContent=CLOUD?(S.settings.shareKey||DEFAULT_KEY):'Add Supabase keys to enable';
+  if(info) info.textContent=!CLOUD?'Add Supabase keys to enable':(shareKey()||(ja?'共有コード未設定':'No share code set on this phone'));
+}
+
+/* ---------- share-code setup (create or join) ---------- */
+function openShareSetup(){
+  const ja=S.settings.lang==='ja';
+  const rotating=isBurned((S.settings.shareKey||'').trim());
+  const intro=rotating
+    ?(ja?'この端末の共有コードは、公開されていた古いコードです。新しいコードに変えるまで同期は止まります。'
+        :'This phone is on an old code that was published in a public build. Sync stays off until you switch to a fresh one.')
+    :(ja?'2台で同じコードを使うと、買い物リストが共有されます。'
+        :'Both phones use the same code to share one list.');
+  openModal(`<h2>${ja?'共有コード':'Share code'}</h2>
+    <p class="sub" style="margin:0 2px 14px;">${esc(intro)}</p>
+    <button class="bigbtn" id="sk_create"><span class="ic">✨</span>${ja?'新しいコードを作る':'Create a new code'}</button>
+    <p class="sub" style="margin:8px 2px 18px;">${ja?'1台目でこれを押し、出てきたコードをもう1台に入力します。':'Do this on the first phone, then type the code it shows into the second phone.'}</p>
+    <label>${ja?'または、もう1台のコードを入力':'Or join with an existing code'}</label>
+    <input type="text" id="sk_join" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;">
+    <button class="bigbtn ghost" id="sk_joinbtn" style="margin-top:10px;">${ja?'このコードで参加':'Join with this code'}</button>
+    <button class="bigbtn ghost" id="sk_later" style="margin-top:8px;">${ja?'あとで':'Not now'}</button>`,()=>{
+    $('#sk_create').onclick=()=>{
+      const k=newShareKey();
+      if(!k){ toast(ja?'この端末ではコードを作れません':'This browser cannot generate a code'); return; }
+      S.settings.shareKey=k; save();          // save() pushes this phone's list up to the new row
+      showShareCode(k);
+    };
+    const join=async()=>{
+      const raw=$('#sk_join').value;
+      if(isBurned(raw)){ toast(ja?'その古いコードはもう使えません':'That old code can no longer be used'); return; }
+      const k=normShareKey(raw);
+      if(k.replace(/-/g,'').length<12){ toast(ja?'コードが短すぎます':'That code looks too short'); return; }
+      const remote=await cloudPull(k);
+      if(remote){
+        if(!confirm(ja?'この端末のリストを、共有中のリストに置き換えます。よろしいですか？':"This replaces this phone's list with the shared one. Continue?")) return;
+        const role=ROLE; S=remote; normalizeState(); S.settings.shareKey=k; ROLE=role;
+        save(); applyLang(); closeModal(); switchTab('list'); toast(ja?'つながりました':'Linked');
+      }else{
+        S.settings.shareKey=k; save(); closeModal(); switchTab('list');
+        toast(ja?'このコードで始めました':'Started on that code');
+      }
+    };
+    $('#sk_joinbtn').onclick=join;
+    $('#sk_join').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); join(); } });
+    $('#sk_later').onclick=()=>{ closeModal(); setSync('nokey'); };
+  },true);
+}
+function showShareCode(k){
+  const ja=S.settings.lang==='ja';
+  openModal(`<h2>${ja?'新しい共有コード':'Your new share code'}</h2>
+    <p class="sub" style="margin:0 2px 12px;">${ja?'もう1台の「設定 → 共有コード」に、このコードを入力してください。':'Type this into the other phone under Settings, Share code.'}</p>
+    <div style="font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:800;letter-spacing:.06em;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 10px;word-break:break-all;">${esc(k)}</div>
+    <p class="sub" style="margin:12px 2px;">${ja?'このコードを知っている人だけがリストを見られます。SNSなどに貼らないでください。':'Anyone with this code can read and change your list. Keep it in the family and do not post it anywhere.'}</p>
+    <button class="bigbtn" id="sk_done" style="margin-top:6px;">${ja?'完了':'Done'}</button>`,()=>{
+    $('#sk_done').onclick=()=>{ closeModal(); switchTab('set'); };
+  },true);
 }
 
 /* ---------- ITEMS ---------- */
@@ -544,7 +636,7 @@ function renderList(){
       const c=catObj(cid);
       const h=document.createElement('div'); h.className='catchip';
       h.style.background=hexA(c.color,.14); h.style.color=c.color;
-      h.innerHTML=`<span class="em">${c.em}</span>${esc(catName(cid))} <span style="opacity:.7;font-weight:700;">·${items.length}</span>`;
+      h.innerHTML=`<span class="em">${esc(c.em)}</span>${esc(catName(cid))} <span style="opacity:.7;font-weight:700;">·${items.length}</span>`;
       body.appendChild(h);
       const card=document.createElement('div'); card.className='card';
       items.forEach(it=>card.appendChild(rowEl(it))); body.appendChild(card);
@@ -606,7 +698,7 @@ function openPrice(it){
 }
 function openItemMenu(it){
   const n=norm(it.name); const fav=(S.catalog[n]&&S.catalog[n].fav);
-  const opts=(S.cats||DEFAULT_CATS).filter(c=>!c.hidden).map(c=>`<option value="${c.id}" ${c.id===it.cat?'selected':''}>${c.em} ${esc(catName(c.id))}</option>`).join('');
+  const opts=(S.cats||DEFAULT_CATS).filter(c=>!c.hidden).map(c=>`<option value="${c.id}" ${c.id===it.cat?'selected':''}>${esc(c.em)} ${esc(catName(c.id))}</option>`).join('');
   openModal(`<h2>${esc(it.name)}</h2>
     <label>${S.settings.lang==='ja'?'売り場':'Aisle'}</label>
     <select id="m_cat" style="width:100%;height:48px;">${opts}</select>
@@ -782,10 +874,11 @@ function renderRequests(){
     card.appendChild(head);
     pend.forEach(r=>{
       const row=document.createElement('div'); row.className='req';
-      row.innerHTML=`${r.photo?`<img src="${r.photo}" alt="" style="cursor:zoom-in">`:'<div style="width:46px;height:46px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px;">🛒</div>'}
-        <div class="rt">${esc(r.text)}<small>${esc(r.from||'family')} · ${timeAgo(r.at)}${r.photo?(S.settings.lang==='ja'?' · タップで拡大':' · tap photo to enlarge'):''}</small></div>
+      const ph=safePhoto(r.photo);
+      row.innerHTML=`${ph?`<img src="${esc(ph)}" alt="" style="cursor:zoom-in">`:'<div style="width:46px;height:46px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px;">🛒</div>'}
+        <div class="rt">${esc(r.text)}<small>${esc(r.from||'family')} · ${timeAgo(r.at)}${ph?(S.settings.lang==='ja'?' · タップで拡大':' · tap photo to enlarge'):''}</small></div>
         <div class="yn"><button class="y" title="yes">✓</button><button class="n" title="no">×</button></div>`;
-      const im=row.querySelector('img'); if(im) im.onclick=()=>openPhoto(r.photo);
+      const im=row.querySelector('img'); if(im) im.onclick=()=>openPhoto(ph);
       row.querySelector('.y').onclick=()=>{addItem(r.text,1); r.status='yes'; save(); renderList(); toast(S.settings.lang==='ja'?'リストに追加しました':'Added to your list');};
       row.querySelector('.n').onclick=()=>{r.status='no'; save(); renderList();};
       card.appendChild(row);
@@ -807,9 +900,10 @@ function renderRequests(){
                  : r.status==='no'  ? {e:'❌',t:(S.settings.lang==='ja'?'今回はなし':'Not this time'),c:'var(--coral)'}
                  :                    {e:'⏳',t:(S.settings.lang==='ja'?'返事まち':'Waiting for Mum'),c:'var(--muted)'};
         const row=document.createElement('div'); row.className='req';
-        row.innerHTML=`${r.photo?`<img src="${r.photo}" alt="" style="cursor:zoom-in">`:'<div style="width:46px;height:46px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px;">🛒</div>'}
+        const ph=safePhoto(r.photo);
+        row.innerHTML=`${ph?`<img src="${esc(ph)}" alt="" style="cursor:zoom-in">`:'<div style="width:46px;height:46px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:22px;">🛒</div>'}
           <div class="rt">${esc(r.text)}<small>${st.e} <span style="color:${st.c};font-weight:700;">${st.t}</span> · ${timeAgo(r.at)}</small></div>`;
-        const im=row.querySelector('img'); if(im) im.onclick=()=>openPhoto(r.photo);
+        const im=row.querySelector('img'); if(im) im.onclick=()=>openPhoto(ph);
         card.appendChild(row);
       });
       z.appendChild(card);
@@ -825,7 +919,7 @@ function openAskRequest(){
     <div id="r_prev" style="margin-top:10px;"></div>
     <button class="bigbtn" id="r_send" style="margin-top:14px;"><span class="ic">📨</span>${S.settings.lang==='ja'?'お母さんに送る':'Send to Mum'}</button>`,()=>{
     let photoData='';
-    $('#r_photo').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; photoData=await shrinkImage(f); $('#r_prev').innerHTML=`<img src="${photoData}" style="width:90px;height:90px;border-radius:12px;object-fit:cover;">`; };
+    $('#r_photo').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; photoData=await shrinkImage(f); $('#r_prev').innerHTML=`<img src="${esc(photoData)}" style="width:90px;height:90px;border-radius:12px;object-fit:cover;">`; };
     $('#r_send').onclick=()=>{ const t=$('#r_text').value.trim(); if(!t){toast(S.settings.lang==='ja'?'品名を入れてください':'Type an item');return;}
       S.requests=S.requests||[]; S.requests.push({id:uid(),text:t,photo:photoData,from:ROLE||'Noah',status:'pending',at:Date.now()});
       save(); closeModal(); renderList(); toast(S.settings.lang==='ja'?'送りました！':'Sent to Mum!'); };
@@ -1084,15 +1178,21 @@ function renderSettings(){
   const rp=$('#rolePick'); rp.innerHTML='';
   (S.settings.members||[]).forEach(mem=>{const b=document.createElement('button'); b.className=(ROLE===mem.name)?'on':''; b.textContent=(mem.role==='primary'?'👑 ':'')+mem.name; b.onclick=()=>{ROLE=mem.name; localStorage.setItem(ROLE_KEY,ROLE); renderSettings(); renderList();}; rp.appendChild(b);});
   $('#langSel').value=S.settings.lang; $('#curSel').value=S.settings.currency; $('#curSym2').textContent=cur();
-  $('#storeInp').value=S.settings.store||''; $('#budgetInp').value=S.settings.monthlyBudget||''; $('#shareInp').value=S.settings.shareKey||DEFAULT_KEY;
-  const si=$('#syncInfo'); if(si) si.textContent=CLOUD?(S.settings.shareKey||DEFAULT_KEY):'Add Supabase keys to enable';
+  $('#storeInp').value=S.settings.store||''; $('#budgetInp').value=S.settings.monthlyBudget||'';
+  const ja=S.settings.lang==='ja', liveKey=shareKey();
+  const scv=$('#shareCodeView'); if(scv) scv.textContent=liveKey||(ja?'未設定':'Not set');
+  const sch=$('#shareCodeHint');
+  if(sch) sch.textContent=!CLOUD?'Cloud sync is not configured.'
+    :(liveKey?(ja?'もう1台にも同じコードを入れてください。':'The other phone needs this same code.')
+             :(ja?'コードを設定するまで、この端末は同期しません。':'This phone will not sync until a code is set.'));
+  const si=$('#syncInfo'); if(si) si.textContent=CLOUD?(liveKey||(ja?'共有コード未設定':'No share code set')):'Add Supabase keys to enable';
   // aisle order (editable)
   const ob=$('#catOrderBody'); ob.innerHTML='';
   const order=(S.catOrder||[]).filter(id=>catObj(id));
   order.forEach((cid,i)=>{
     const c=catObj(cid); const cnt=S.list.filter(x=>x.cat===cid&&!x.checked).length;
     const r=document.createElement('div'); r.className='ordrow'; if(c.hidden) r.style.opacity='.45';
-    r.innerHTML=`<span class="em" style="font-size:19px;">${c.em}</span><span class="oname" style="color:${c.color};">${esc(catName(cid))}</span>${cnt?`<span class="sub" style="margin-right:6px;">·${cnt}</span>`:''}
+    r.innerHTML=`<span class="em" style="font-size:19px;">${esc(c.em)}</span><span class="oname" style="color:${c.color};">${esc(catName(cid))}</span>${cnt?`<span class="sub" style="margin-right:6px;">·${cnt}</span>`:''}
       <span class="arr"><button ${i===0?'disabled':''} data-up>↑</button><button ${i===order.length-1?'disabled':''} data-dn>↓</button><button class="xbtn" data-rm title="remove">${c.hidden?'＋':'×'}</button></span>`;
     r.querySelector('[data-up]').onclick=()=>{if(i>0){[order[i-1],order[i]]=[order[i],order[i-1]]; S.catOrder=order; save(); renderSettings();}};
     r.querySelector('[data-dn]').onclick=()=>{if(i<order.length-1){[order[i+1],order[i]]=[order[i],order[i+1]]; S.catOrder=order; save(); renderSettings();}};
@@ -1137,7 +1237,7 @@ function addAisle(){
 }
 
 /* ---------- realtime polling during a shop ---------- */
-function startPolling(){ stopPolling(); if(!CLOUD) return; pollTimer=setInterval(async()=>{
+function startPolling(){ stopPolling(); if(!canSync()) return; pollTimer=setInterval(async()=>{
   const remote=await cloudPull(); if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){ const role=ROLE; S=remote; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} if($('#view-list').classList.contains('active')) renderList(); }
 },5000); }
 function stopPolling(){ if(pollTimer){clearInterval(pollTimer); pollTimer=null;} }
@@ -1151,8 +1251,8 @@ function openModal(html,after,center){
 }
 function closeModal(){ $('#modalRoot').innerHTML=''; }
 function openPhoto(src){
-  if(!src) return;
-  openModal(`<img src="${src}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;display:block;">
+  const ph=safePhoto(src); if(!ph) return;
+  openModal(`<img src="${esc(ph)}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;display:block;">
     <button class="bigbtn ghost" id="ph_close" style="margin-top:12px;">${S.settings.lang==='ja'?'閉じる':'Close'}</button>`,
     ()=>{ $('#ph_close').onclick=closeModal; }, true);
 }
@@ -1201,8 +1301,8 @@ function bind(){
   $('#curSel').onchange=e=>{S.settings.currency=e.target.value; save(); renderSettings();};
   $('#storeInp').onchange=e=>{S.settings.store=e.target.value.trim(); save();};
   $('#budgetInp').onchange=e=>{S.settings.monthlyBudget=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
-  $('#shareInp').onchange=async e=>{S.settings.shareKey=e.target.value.trim()||DEFAULT_KEY; const remote=await cloudPull(); if(remote){const role=ROLE; S=remote; normalizeState(); ROLE=role; save(false); applyLang(); switchTab('list'); toast('Linked');} else save();};
-  $('#reloadBtn').onclick=async()=>{const r=await cloudPull(); if(r){const role=ROLE; S=r; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list'); toast(S.settings.lang==='ja'?'読み込みました':'Reloaded');} else toast('Nothing in cloud');};
+  $('#shareSetupBtn').onclick=()=>openShareSetup();
+  $('#reloadBtn').onclick=async()=>{if(!canSync()){openShareSetup(); return;} const r=await cloudPull(); if(r){const role=ROLE; S=r; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list'); toast(S.settings.lang==='ja'?'読み込みました':'Reloaded');} else toast('Nothing in cloud');};
   $('#resetBtn').onclick=()=>{if(confirm('Reset everything on this device?')){S=blank(); save(); applyLang(); switchTab('list');}};
 }
 function normalizeState(){
@@ -1241,19 +1341,21 @@ async function boot(){
   ROLE=localStorage.getItem(ROLE_KEY)||'';
   applyLang(); bind(); tickClock(); clockTimer=setInterval(tickClock,30000);
   switchTab('list'); setSync('saving');
-  if(!ROLE){ // first run: ask who's using this phone
+  // Ask for a share code when there is not a usable one (first run, or an old published code).
+  const askShare=()=>{ if(needsShareSetup()) setTimeout(()=>openShareSetup(),320); };
+  if(!ROLE){ // first run: ask who's using this phone, then the share code
     setTimeout(()=>openModal(`<h2>👋 ${S.settings.lang==='ja'?'はじめまして！':'Welcome!'}</h2>
       <p class="sub" style="margin:0 2px 10px;">${S.settings.lang==='ja'?'この端末を使うのは誰ですか？':"Who's using this phone?"}</p>
       <div class="role-pick" id="boot_role"></div>`,()=>{
-      (S.settings.members||[]).forEach(mem=>{const bb=document.createElement('button'); bb.textContent=(mem.role==='primary'?'👑 ':'')+mem.name; bb.onclick=()=>{ROLE=mem.name; localStorage.setItem(ROLE_KEY,ROLE); closeModal(); renderList();}; $('#boot_role').appendChild(bb);});
+      (S.settings.members||[]).forEach(mem=>{const bb=document.createElement('button'); bb.textContent=(mem.role==='primary'?'👑 ':'')+mem.name; bb.onclick=()=>{ROLE=mem.name; localStorage.setItem(ROLE_KEY,ROLE); closeModal(); renderList(); askShare();}; $('#boot_role').appendChild(bb);});
     },true),400);
-  }
-  if(CLOUD){
+  } else askShare();
+  if(canSync()){
     const remote=await cloudPull();
     if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){const role=ROLE; S=remote; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list');}
     setSync('ok'); cloudPush();
     if(S.session&&S.session.active) startPolling();
-  } else setSync('off');
+  } else setSync(CLOUD?'nokey':'off');
 }
 boot();
 if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
