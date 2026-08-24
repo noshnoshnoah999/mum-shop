@@ -1,6 +1,8 @@
-# Supermarket Shopping — Handoff Document
+# Sour Tomato Girl — Handoff Document
 
-*Last updated: 2026-08-23 · v4*
+*Last updated: 2026-08-23 · v5*
+
+*(Renamed from "Supermarket Shopping" in v5. Same repo, same URL.)*
 
 ---
 
@@ -55,7 +57,8 @@ mum-shop/
   cats: [],          // array of category objects (order = aisle order)
   catOrder: [],      // legacy ordering array
   requests: [],      // family photo requests [{id, from, name, photo, status, note}]
-  spend: [],         // checkout history [{total, ts}] — used for budget graph
+  spend: [],         // checkout history [{at, total, type}] — used for the budget graph
+  tombs: {},         // id → deletedAt — tombstones so a merge cannot resurrect a deleted item
   session: null,     // current checkout session id
   schedule: {        // Noah's obento/return-time/status weekly schedule for Mum
     template: {},    // Mon..Sun → {status:[], bento:bool, homeTime:'HH:MM'} — repeats every week
@@ -150,11 +153,33 @@ Lets Noah tell Mum his weekly pattern (bento days, return time, school/study/wor
 - Tested locally via jsdom (no headless Chrome available in this sandbox) — data model, migration safety, override-resolution, edit-permission gating, and the full modal save/reset flow all verified with zero runtime JS errors before commit.
 
 ### Sync
-- `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce)
-- `cloudPush()` / `cloudPull()` → Supabase REST, `Prefer: resolution=merge-duplicates`; both no-op unless `canSync()` (cloud configured **and** a usable share code present)
-- **Polling is not continuous.** `startPolling()` runs `cloudPull()` every **5 s**, and only while a shop session is active (`S.session.active`). Outside a session there is exactly one pull, at boot. So "real-time cross-offs" only works for a device that has a session running. (An earlier version of this doc claimed 30 s background polling — that was never true.)
-- Last-write-wins by `updatedAt`
+- `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce). A failed
+  write is no longer swallowed: it sheds old request photos, retries once, and toasts if
+  it still cannot save. The old `_bak` second copy is gone — it doubled storage use and
+  `loadLocal()` never read it.
+- `cloudPush()` is **read-modify-write**: it pulls the row, merges, then writes. Both it
+  and `cloudPull()` no-op unless `canSync()`.
+- **Polling runs whenever the app is open** — 5 s during a shop session, 20 s otherwise
+  (`pollDelay()`) — plus a `syncNow()` on `visibilitychange`, `focus` and `online`, which
+  is what actually matters on iOS. Before v5 it ran *only* during a session, so an item
+  added at home was never pulled before the next save overwrote it.
+- **Merging, not last-write-wins.** `mergeState()` takes scalars and settings from the
+  newer side, but merges the collections either person can add to independently:
+  `list` and `requests` by item `id`, `catalog` / `meals` / `overrides` / `plan` by key,
+  and `spend` by `at:total` so the same checkout is never double-counted. `S.tombs`
+  records deletions so the other phone's stale copy cannot resurrect them; tombstones
+  expire after 14 days. `sameState()` compares ignoring `updatedAt`, which is what stops
+  two phones ping-ponging pushes forever.
+- `rerenderActive()` re-renders whichever tab is open after a merge — but bails if a
+  modal is open or an input is focused, so it never yanks the screen out from under you.
 - Sync pill in header: `Synced` / `Saving…` / `Offline` / **`Sync off ▸`** (no usable code — tap it to open setup)
+
+### Pruning (`pruneState()`, runs inside `normalizeState()`)
+
+Nothing used to be cleaned up, so state grew forever — in localStorage *and* in every
+cloud push. Now: plan days older than 14 days, answered requests older than 7 days
+(photos dropped after 1 day, hard cap 50), schedule week-overrides older than 3 weeks,
+spend older than a year, tombstones older than 14 days.
 
 ### Share code & threat model (2026-08-23)
 
@@ -254,7 +279,8 @@ The service worker caches the app shell. Users must pull-to-refresh or force-rel
 | Item | Notes |
 |---|---|
 | **Supabase table setup** | Must run `supabase_setup.sql` if starting fresh. Without it, sync returns 404. |
-| **Base64 photo storage** | Large request photos bloat the Supabase row. Fine for now (a few images at a time), but could hit Supabase's 1 MB row limit if requests accumulate. Clear requests regularly. |
+| **Base64 photo storage** | Request photos are base64 inside the same JSON blob. `pruneState()` now drops them a day after a request is answered and caps requests at 50, so they no longer accumulate without bound. |
+| **RLS insert policy is open** | `supabase_setup.sql`'s insert policy checks `user_key = x-shop-key` — the caller controls both sides, so anyone with the public anon key can create arbitrary rows. Cannot read or write a real household row without its code, but it is a free-tier storage-exhaustion vector. Fix is to drop the anon insert policy and create rows by hand when rotating. **Not done yet.** |
 | **No auth** | Access control is share-code only — no accounts. Acceptable for a family app *provided the code stays off the internet*. Anyone holding it has full read/write on the row. |
 | **Manual code entry** | Rotating means typing ~24 characters into the second phone. Deliberate: a join link would put the code in a messaging app. |
 | **iOS PWA install** | Must use Safari → Share → Add to Home Screen. Chrome on iOS won't install PWAs. |
@@ -268,3 +294,57 @@ The service worker caches the app shell. Users must pull-to-refresh or force-rel
 - `renderList()` is the main render function; it calls `renderRequests()`, `renderSessions()`, `renderDone()` etc.
 - Modal system: `openModal(html, setup, center)` + `closeModal()` — one modal at a time, stacked in `#modalRoot`.
 - i18n: `I18N` object + `T(key)` function + `data-t` attributes on static HTML elements. Language toggled in Settings.
+
+
+---
+
+## v5 — bug-fix pass (2026-08-23)
+
+A full audit reproduced 12 bugs in a jsdom harness; all are fixed in this release.
+Highest-impact first:
+
+1. **Cross-phone data loss.** No polling outside a session + whole-state overwrite meant
+   an item added on one phone was destroyed by the other's next save, silently. Fixed by
+   the merge engine, tombstones, read-modify-write push, and always-on polling above.
+2. **Checkout invented spending.** `finishShop()` logged `spent || est`, so checking out
+   with nothing ticked recorded the *estimate* as real money — and since nothing was
+   removed, it repeated on every press, inflating the month and shrinking next week's
+   auto budget. Now only ticked items are recorded, and nothing at all if none were.
+3. **"Add planned meals to list" added every meal ever planned.** It walked all of
+   `S.plan`. Now restricted to the current week, and `S.plan` is pruned.
+4. **`normalizeState()` never migrated anything.** `Object.assign(b, S)` aliased `b` to
+   `S`, making the settings merge a self-assign — every new default was dropped (a
+   missing `currency` rendered as `undefined500`). Now copies into a fresh object, and
+   the ad-hoc `if (undefined)` workarounds are gone.
+5. **Silent storage failures** and a useless `_bak` copy — see the sync notes above.
+6. **Answered requests never purged** — see pruning above.
+7. **Permission checks disagreed.** `renderRequests()` tested the literal name
+   `ROLE === 'Mum'`; `canEditSchedule()` correctly tested the role. Renaming Mum removed
+   her approve/reject panel, and a phone with no identity got it instead. Both now go
+   through `memberRole()`, and an unidentified phone is prompted to pick a name.
+8. **Quick shop permanently disabled aisle order.** The session now remembers
+   `prevAisle` and restores it at checkout; a deliberate mid-shop toggle wins.
+9. **Delete had no undo** despite ticking having one. `delItem()` now offers Undo.
+10. **Polling re-rendered only the List tab** — see `rerenderActive()`.
+11. **`sw.js`**: the offline fallback `caches.match(a) || caches.match(b)` compared two
+    Promises (always truthy), so it never ran; `install` used atomic `addAll()` where one
+    404 killed the whole offline cache; `CACHE` was never bumped so cache-first assets
+    could never update; `icon-180.png` was not precached. All fixed, cache now
+    `sourtomato-v5`.
+12. **Renamed to Sour Tomato Girl** — title, header, tab title, manifest `name` /
+    `short_name`, README, this document, and the icon script.
+
+Also fixed: the v4 join flow said *"replaces this phone's list"* when it replaced the
+entire state. It now says so plainly, snapshots local state to
+`shopping_state_v1_prejoin` first, and Settings grows an **Undo the last join** button
+while that snapshot exists.
+
+**Not a bug (checked, recorded so it is not re-audited):** a stale id left in `catOrder`
+does not render a duplicate "Other" heading — `renderList()` skips aisles with no items.
+
+### Upgrading the installed PWA
+
+`manifest.json` is cache-first, so the new name only reaches an installed phone after
+the new service worker (`sourtomato-v5`) activates. The home-screen label is baked in at
+install time on iOS — to see "Sour Tomato" there, delete the icon and re-add it from
+Safari.

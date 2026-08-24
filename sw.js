@@ -1,15 +1,24 @@
-/* Shopping PWA service worker — offline-first shell cache */
-const CACHE = 'shopping-v1';
+/* Sour Tomato Girl — PWA service worker, offline-first shell cache */
+// Bump CACHE whenever a cache-first asset (manifest, icons) changes, otherwise an
+// installed phone keeps serving the old copy forever.
+const CACHE = 'sourtomato-v5';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './icon-180.png'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // addAll() is atomic: one 404 aborts the whole install and the app gets no offline
+  // cache at all. Add them individually so a missing icon cannot break the shell.
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.all(ASSETS.map(a => c.add(a).catch(() => {}))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -37,7 +46,9 @@ self.addEventListener('fetch', e => {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
         return res;
-      }).catch(() => caches.match('./index.html') || caches.match('./'))
+      // Both sides of the old `a || b` were Promises, and a Promise is always truthy,
+      // so the fallback never ran and a miss resolved to undefined (error page).
+      }).catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
     );
     return;
   }

@@ -1,4 +1,4 @@
-# Shopping 🛒
+# Sour Tomato Girl 🍅
 
 A supermarket app for Mum — replaces the Notes-app shopping list.
 

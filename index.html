@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#7a5640" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="Supermarket Shopping" />
+<meta name="apple-mobile-web-app-title" content="Sour Tomato Girl" />
 <meta name="robots" content="noindex, nofollow" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icon-180.png" />
-<title>Supermarket Shopping</title>
+<title>Sour Tomato Girl</title>
 <style>
   :root{
     --bg:#e8d9c8; --card:#f5ede0; --ink:#2c2218; --muted:#8a7a6a; --line:#d5c4ae;
@@ -170,7 +170,7 @@
 <div class="wrap">
   <header>
     <div class="hrow">
-      <div><h1 id="viewTitle">Supermarket Shopping</h1><div class="datetime" id="datetime"></div></div>
+      <div><h1 id="viewTitle">Sour Tomato Girl</h1><div class="datetime" id="datetime"></div></div>
       <span class="pill" id="syncPill">…</span>
     </div>
   </header>
@@ -268,10 +268,11 @@
         <p class="sub" id="shareCodeHint" style="margin:6px 0 0;"></p>
       </div>
       <div class="set-row"><button class="bigbtn ghost" id="shareSetupBtn">Set up / change share code</button></div>
+      <div class="set-row" id="undoJoinRow" style="display:none;"><button class="bigbtn ghost" id="undoJoinBtn">Undo the last join</button></div>
       <div class="set-row"><button class="bigbtn ghost" id="reloadBtn" data-t="reloadCloud">Reload from cloud</button></div>
       <div class="set-row"><button class="bigbtn ghost" style="color:var(--coral);border-color:#f0d8cd;" id="resetBtn" data-t="reset">Reset everything</button></div>
     </div>
-    <p class="sub" style="text-align:center; margin:16px 0;">Supermarket Shopping · v4</p>
+    <p class="sub" style="text-align:center; margin:16px 0;">Sour Tomato Girl · v5</p>
   </section>
 </div>
 
@@ -287,7 +288,7 @@
 
 <script>
 /* ============================================================
-   Supermarket Shopping — shopping PWA (single file, mirrors Nudge).
+   Sour Tomato Girl — shopping PWA (single file, mirrors Nudge).
    localStorage-first, syncs to shared Supabase (shop_data).
    ============================================================ */
 const SUPABASE = {
@@ -389,7 +390,7 @@ function blank(){
     list:[], catalog:{}, meals:{}, plan:{}, overrides:{},
     cats: DEFAULT_CATS.map(c=>({...c})),
     catOrder: DEFAULT_CATS.map(c=>c.id),
-    requests:[], spend:[], session:null,
+    requests:[], spend:[], session:null, tombs:{},
     schedule: blankSchedule(),
     settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:'', monthlyBudget:0, weekBudget:null,
                members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}] },
@@ -431,14 +432,14 @@ const I18N={
     whoTitle:"WHO'S USING THIS PHONE",whoSub:'Items you add get tagged with your name so the family can see who added what.',
     aisleSetTitle:'AISLES',addAisle:'Add an aisle',pricesTitle:'SAVED PRICES',syncTitle:'SYNC & DATA',cloud:'Cloud sync',shareCode:'Share code (same on both phones)',
     reloadCloud:'Reload from cloud',reset:'Reset everything',tabList:'List',tabPlan:'Plan',tabMeals:'Meals',tabSet:'Settings',
-    titleList:'Supermarket Shopping',titlePlan:'Meal planner',titleMeals:'Saved meals',titleSet:'Settings'},
+    titleList:'Sour Tomato Girl',titlePlan:'Meal planner',titleMeals:'Saved meals',titleSet:'Settings'},
   ja:{aisleOrder:'売り場の順に並べる',aisleSub:'まとめ買いはアイル順で',estTotal:'合計（目安）',checkout:'お会計',
     buildList:'献立の材料をリストに追加',buildHint:'材料は自動で売り場ごとに並びます。',newMeal:'献立を保存',freqBtn:'よく買う物',
     weekPlan:'今週の献立',general:'一般',language:'言語',store:'お店',currency:'通貨',monthBudget:'今月の予算',
     whoTitle:'この端末を使う人',whoSub:'追加した品にはあなたの名前が付き、家族が誰が追加したか分かります。',
     aisleSetTitle:'売り場',addAisle:'売り場を追加',pricesTitle:'保存した値段',syncTitle:'同期・データ',cloud:'クラウド同期',shareCode:'共有コード（2台で同じに）',
     reloadCloud:'クラウドから再読込',reset:'すべてリセット',tabList:'リスト',tabPlan:'献立',tabMeals:'献立集',tabSet:'設定',
-    titleList:'Supermarket Shopping',titlePlan:'週間献立',titleMeals:'保存した献立',titleSet:'設定'}
+    titleList:'Sour Tomato Girl',titlePlan:'週間献立',titleMeals:'保存した献立',titleSet:'設定'}
 };
 function T(k){ return (I18N[S.settings.lang]||I18N.en)[k]; }
 function applyLang(){
@@ -450,21 +451,93 @@ function applyLang(){
 
 /* ---------- persistence + sync ---------- */
 let saveTimer=null;
+let storageWarned=false;
+/* Shed the heaviest thing in state (old request photos) so a full localStorage has
+   a chance of accepting the next write. */
+function shedWeight(){
+  const rs=Array.isArray(S.requests)?S.requests:[];
+  rs.forEach(r=>{ if(r&&r.status&&r.status!=='pending') r.photo=''; });
+  S.requests=rs.filter(r=>r&&r.status==='pending').concat(rs.filter(r=>r&&r.status!=='pending').slice(-10));
+}
 function save(push=true){
   S.updatedAt=Date.now();
-  try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
-  try{localStorage.setItem(LS_KEY+'_bak',JSON.stringify(S));}catch(e){}
+  let ok=false;
+  try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); ok=true; }catch(e){}
+  if(!ok){ try{ shedWeight(); localStorage.setItem(LS_KEY,JSON.stringify(S)); ok=true; }catch(e){} }
+  // A failed save used to be swallowed silently, so the app kept showing data it had
+  // not stored. Say so once, rather than pretending everything is fine.
+  if(!ok&&!storageWarned){ storageWarned=true;
+    toast(S.settings.lang==='ja'?'この端末に保存できません（容量不足）':'Cannot save on this phone - storage is full'); }
+  if(ok) storageWarned=false;
   if(push&&CLOUD){clearTimeout(saveTimer); saveTimer=setTimeout(cloudPush,600);}
 }
+
+/* ---------- merge engine ----------
+   Two phones share one row. Pushing the whole state used to overwrite whatever the
+   other phone had done since your last pull, with no error and no way to notice.
+   Anything either person can create independently is now merged by id; tombstones
+   stop a deleted item being resurrected from the other phone's stale copy. */
+function tombsOf(st){ return (st&&st.tombs&&typeof st.tombs==='object')?st.tombs:{}; }
+function tomb(id){ if(!id) return; S.tombs=S.tombs||{}; S.tombs[id]=Date.now(); }
+function untomb(id){ if(S.tombs) delete S.tombs[id]; }
+function mergeById(lose,win,dead){
+  const m=new Map();
+  (Array.isArray(lose)?lose:[]).forEach(x=>{ if(x&&x.id&&!dead[x.id]) m.set(x.id,x); });
+  (Array.isArray(win)?win:[]).forEach(x=>{ if(x&&x.id&&!dead[x.id]) m.set(x.id,x); });
+  return [...m.values()];
+}
+/* Spend rows carry no id, so key them by when+how much: the same checkout can never
+   be counted twice, and neither phone's checkouts are dropped. */
+function mergeSpend(a,b){
+  const m=new Map();
+  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
+    if(x&&typeof x.at==='number') m.set(x.at+':'+x.total,x); });
+  return [...m.values()].sort((x,y)=>x.at-y.at);
+}
+function mergeState(local,remote){
+  if(!remote||typeof remote!=='object') return local;
+  const localNewer=(local.updatedAt||0)>=(remote.updatedAt||0);
+  const win=localNewer?local:remote, lose=localNewer?remote:local;
+  const dead=Object.assign({},tombsOf(lose),tombsOf(win));
+  const out=Object.assign({},lose,win);      // settings and other scalars: newer side wins
+  out.tombs=dead;
+  out.list     =mergeById(lose.list,win.list,dead);
+  out.requests =mergeById(lose.requests,win.requests,dead);
+  out.spend    =mergeSpend(lose.spend,win.spend);
+  out.catalog  =Object.assign({},lose.catalog||{},win.catalog||{});
+  out.meals    =Object.assign({},lose.meals||{},win.meals||{});
+  out.overrides=Object.assign({},lose.overrides||{},win.overrides||{});
+  out.plan     =Object.assign({},lose.plan||{},win.plan||{});
+  out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
+  return out;
+}
+/* Compare ignoring updatedAt, so a merge that only moved the clock does not trigger
+   another push - two phones would otherwise ping-pong forever. */
+function sameState(a,b){
+  const strip=o=>{ const c=Object.assign({},o); delete c.updatedAt; return JSON.stringify(c); };
+  try{ return strip(a)===strip(b); }catch(e){ return false; }
+}
 function loadLocal(){ try{const r=localStorage.getItem(LS_KEY); if(r) return JSON.parse(r);}catch(e){} return null; }
+let pushing=false;
 async function cloudPush(){
-  const key=shareKey(); if(!CLOUD||!key) return; setSync('saving');
+  const key=shareKey(); if(!CLOUD||!key||pushing) return; pushing=true; setSync('saving');
   try{
+    // Read-modify-write. Without this the POST below silently destroys anything the
+    // other phone added since our last pull.
+    const remote=await cloudPull(key);
+    if(remote){
+      const merged=mergeState(S,remote);
+      if(!sameState(merged,S)){ const role=ROLE; S=merged; ROLE=role;
+        try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
+        rerenderActive(); }
+      else S.tombs=merged.tombs;
+    }
     const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?on_conflict=user_key`,{
       method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates','x-shop-key':key},
       body:JSON.stringify({user_key:key,data:S,updated_at:new Date().toISOString()})});
     setSync(res.ok?'ok':'err');
   }catch(e){setSync('err');}
+  pushing=false;
 }
 async function cloudPull(keyOverride){
   const key=keyOverride||shareKey(); if(!CLOUD||!key) return null;
@@ -518,9 +591,15 @@ function openShareSetup(){
       if(k.replace(/-/g,'').length<12){ toast(ja?'コードが短すぎます':'That code looks too short'); return; }
       const remote=await cloudPull(k);
       if(remote){
-        if(!confirm(ja?'この端末のリストを、共有中のリストに置き換えます。よろしいですか？':"This replaces this phone's list with the shared one. Continue?")) return;
+        // This replaces EVERYTHING, not just the list. The old wording said "list",
+        // which undersold it and cost real data - price memory, spend history and the
+        // monthly budget all go. Say what actually happens, and keep a way back.
+        if(!confirm(ja?'この端末のデータ（リスト・値段の記憶・支出履歴・予算・設定）をすべて、共有中のものに置き換えます。よろしいですか？'
+                      :"This replaces EVERYTHING on this phone - list, saved prices, spend history, budget and settings - with the shared household's. Continue?")) return;
+        try{ localStorage.setItem(LS_KEY+'_prejoin',JSON.stringify(S)); }catch(e){}
         const role=ROLE; S=remote; normalizeState(); S.settings.shareKey=k; ROLE=role;
-        save(); applyLang(); closeModal(); switchTab('list'); toast(ja?'つながりました':'Linked');
+        save(); applyLang(); closeModal(); switchTab('list');
+        toast(ja?'つながりました（設定から元に戻せます）':'Linked - Settings has an undo if that was wrong');
       }else{
         S.settings.shareKey=k; save(); closeModal(); switchTab('list');
         toast(ja?'このコードで始めました':'Started on that code');
@@ -556,7 +635,16 @@ function addItem(rawName,qty=1,fromPlan=false,opts={}){
   if(!fromPlan) save();
 }
 function setQty(it,q,unit){ it.qty=Math.max(1,Math.round(q*10)/10); if(unit) it.unit=unit; const c=S.catalog[norm(it.name)]; if(c&&unit) c.unit=unit; save(); renderList(); }
-function delItem(id){ S.list=S.list.filter(x=>x.id!==id); save(); renderList(); }
+function delItem(id){
+  const it=S.list.find(x=>x.id===id); if(!it) return;
+  const at=S.list.indexOf(it), ja=S.settings.lang==='ja';
+  tomb(id); S.list=S.list.filter(x=>x.id!==id); save(); renderList();
+  // Ticking has always had an Undo; deleting is more destructive and had none, on a
+  // 20px target sitting next to the price button.
+  toast((ja?'削除：':'Removed ')+it.name, ja?'戻す':'Undo', ()=>{
+    untomb(id); S.list.splice(Math.min(at,S.list.length),0,it); save(); renderList();
+  });
+}
 function setPrice(it,val){
   const p=Math.max(0,Math.round(parseFloat(val)||0)); const n=norm(it.name);
   const c=S.catalog[n]||(S.catalog[n]={name:it.name,cat:it.cat,price:0,lastPrice:0,unit:it.unit,fav:false,count:0});
@@ -622,7 +710,7 @@ function renderList(){
   const fc=$('#favChips'); fc.innerHTML='';
   Object.values(S.catalog).filter(c=>c.fav).slice(0,8).forEach(f=>{
     const b=document.createElement('button'); b.className='chip'; b.textContent=f.name;
-    b.onclick=()=>{addItem(f.name,1); renderList(); flashAdd();}; fc.appendChild(b);});
+    b.onclick=()=>{addItem(f.name,1); renderList();}; fc.appendChild(b);});
 
   const active=S.list.filter(it=>!it.checked);
   const done=S.list.filter(it=>it.checked);
@@ -659,7 +747,6 @@ function renderList(){
   }
   renderSession(); renderWeekBudget(); renderRequests(); updTotal();
 }
-function flashAdd(){ const i=$('#addInput'); }
 function updTotal(){
   const sum=S.list.reduce((a,it)=>a+priceOf(it)*it.qty,0);
   $('#totalAmt').textContent=money(sum);
@@ -804,9 +891,10 @@ function startShopPrompt(){
     const begin=(type)=>{
       if(needStore&&$('#s_store')) S.settings.store=$('#s_store').value.trim();
       if(needBudget&&$('#s_budget')) S.settings.monthlyBudget=Math.max(0,Math.round(parseFloat($('#s_budget').value)||0));
+      // Remember the toggle so a quick shop does not turn aisle order off permanently.
+      S.session={active:true,type,startedAt:Date.now(),prevAisle:S.settings.aisle};
       S.settings.aisle=(type==='weekly');
-      S.session={active:true,type,startedAt:Date.now()};
-      save(); closeModal(); renderList(); startPolling();
+      save(); closeModal(); renderList(); startPolling();   // restart: faster tick during a shop
       toast(type==='weekly'?(S.settings.lang==='ja'?'週まとめ買いを開始':'Weekly shop started'):(S.settings.lang==='ja'?'クイック買い物を開始':'Quick shop started'));
     };
     $('#s_weekly').onclick=()=>begin('weekly');
@@ -840,18 +928,26 @@ function renderCheckoutWarning(){
   });
 }
 function finishShop(){
-  const spent=S.list.filter(i=>i.checked).reduce((a,it)=>a+priceOf(it)*it.qty,0);
-  const est=S.list.reduce((a,it)=>a+priceOf(it)*it.qty,0);
-  S.spend.push({at:Date.now(),total:spent||est,type:S.session?S.session.type:'weekly'});
-  S.session=null; stopPolling();
+  const ja=S.settings.lang==='ja';
+  const ticked=S.list.filter(i=>i.checked);
+  const spent=ticked.reduce((a,it)=>a+priceOf(it)*it.qty,0);
+  // Only ever record what was actually ticked off. This used to fall back to the
+  // ESTIMATE when nothing was ticked - inventing spending - and because the filter
+  // below then removed nothing, the same phantom total could be logged over and over.
+  if(ticked.length) S.spend.push({at:Date.now(),total:spent,type:S.session?S.session.type:'weekly'});
+  // Put the aisle sort back the way it was before this shop started.
+  if(S.session&&typeof S.session.prevAisle==='boolean') S.settings.aisle=S.session.prevAisle;
+  S.session=null;
+  ticked.forEach(it=>tomb(it.id));
   S.list=S.list.filter(x=>!x.checked);
-  save();
+  save(); startPolling();
   openModal(`<div class="checkout-emoji">🏁</div>
-    <h2>${S.settings.lang==='ja'?'お会計へどうぞ！':'Head to checkout!'}</h2>
-    <div class="sub" style="margin-bottom:4px;">${S.settings.lang==='ja'?'お会計の目安':'Estimated total'}</div>
-    <div style="font-size:40px;font-weight:800;">${money(est)}</div>
-    <p class="sub" style="margin:14px 0;">${S.settings.lang==='ja'?'お疲れさま！レジでこの金額くらいになります。':'Nice work! Your basket should come to about this.'}</p>
-    <button class="bigbtn" id="co_done">${S.settings.lang==='ja'?'完了':'Done'}</button>`,()=>{
+    <h2>${ja?'お会計へどうぞ！':'Head to checkout!'}</h2>
+    ${ticked.length?`<div class="sub" style="margin-bottom:4px;">${ja?'かごの合計':'Your basket'}</div>
+    <div style="font-size:40px;font-weight:800;">${money(spent)}</div>
+    <p class="sub" style="margin:14px 0;">${ja?`${ticked.length}点を記録しました。`:`${ticked.length} item${ticked.length===1?'':'s'} recorded.`}</p>`
+    :`<p class="sub" style="margin:14px 0;">${ja?'チェックした商品がないので、支出は記録していません。':'Nothing was ticked off, so no spending was recorded.'}</p>`}
+    <button class="bigbtn" id="co_done">${ja?'完了':'Done'}</button>`,()=>{
     $('#co_done').onclick=()=>{closeModal(); renderList(); switchTab('list');};
   },true);
 }
@@ -859,9 +955,17 @@ function finishShop(){
 /* ---------- requests ("Can you get this?") ---------- */
 function renderRequests(){
   const z=$('#reqZone'); z.innerHTML='';
-  const isPrimary=(ROLE==='Mum'||ROLE==='Primary'||!ROLE);
+  // This used to test the literal name ROLE==='Mum', so renaming her removed her
+  // approve/reject panel, and a phone with no identity set was treated as primary.
+  if(!ROLE){
+    const c=document.createElement('div'); c.className='card'; c.style.cssText='padding:14px;margin-bottom:8px;';
+    c.innerHTML=`<div style="font-weight:700;">${S.settings.lang==='ja'?'この端末を使う人を選んでください':'Choose who is using this phone'}</div>
+      <p class="sub" style="margin:6px 0 0;">${S.settings.lang==='ja'?'設定で名前を選ぶと、お願いの送受信ができます。':'Pick your name in Settings to send or answer requests.'}</p>`;
+    z.appendChild(c); return;
+  }
+  const isPrimary=isPrimaryDevice(), isSecondary=memberRole(ROLE)==='secondary';
   // secondary: show a button to ask
-  if(!isPrimary){
+  if(isSecondary){
     const b=document.createElement('button'); b.className='bigbtn ghost'; b.style.margin='2px 0 6px';
     b.innerHTML=`<span class="ic">📸</span>${S.settings.lang==='ja'?'「これ買える？」と頼む':'Ask: "Can you get this?"'}`;
     b.onclick=openAskRequest; z.appendChild(b);
@@ -886,7 +990,7 @@ function renderRequests(){
     z.appendChild(card);
   }
   // secondary: show all my sent requests (pending + answered) with status
-  if(!isPrimary){
+  if(isSecondary){
     const mine=(S.requests||[]).filter(r=>r.from===ROLE).slice(-8).reverse();
     if(mine.length){
       const card=document.createElement('div'); card.className='card'; card.style.marginTop='8px';
@@ -974,7 +1078,9 @@ function renderBudget(){
 }
 
 /* ---------- PLAN ---------- */
-function weekDates(){ const out=[],d=new Date(); d.setHours(0,0,0,0); for(let i=0;i<7;i++){const x=new Date(d);x.setDate(d.getDate()+i);out.push(x);} return out; }
+/* Monday-first, matching weekKey() and the Schedule tab. This used to start from
+   *today* and roll forward 7 days, which disagreed with the "THIS WEEK" heading. */
+function weekDates(){ const mon=mondayOfThisWeek(); const out=[]; for(let i=0;i<7;i++){const x=new Date(mon); x.setDate(mon.getDate()+i); out.push(x);} return out; }
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10);};
 function dayName(d){ return S.settings.lang==='ja'?('日月火水木金土'[d.getDay()]+'曜'):['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]; }
 function renderPlan(){
@@ -1013,11 +1119,16 @@ function openPlanAdd(key){
 }
 function buildListFromPlan(){
   const merged={};
-  Object.values(S.plan).flat().forEach(e=>{
-    if(e.type==='meal'){const m=S.meals[e.mealId]; if(!m)return; m.ings.forEach(ing=>{const k=norm(ing.name); if(!merged[k])merged[k]={name:ing.name,qty:0}; merged[k].qty+=(ing.qty||1);});}
-    else{const k=norm(e.name); if(!merged[k])merged[k]={name:e.name,qty:0}; merged[k].qty+=(e.qty||1);}
+  // This week only. It used to walk Object.values(S.plan) - every day ever planned -
+  // so meals from months ago came back onto the list.
+  weekDates().map(iso).forEach(k=>{
+    (S.plan[k]||[]).forEach(e=>{
+      if(!e) return;
+      if(e.type==='meal'){const m=S.meals[e.mealId]; if(!m)return; (m.ings||[]).forEach(ing=>{const kk=norm(ing.name); if(!merged[kk])merged[kk]={name:ing.name,qty:0}; merged[kk].qty+=(ing.qty||1);});}
+      else{const kk=norm(e.name); if(!merged[kk])merged[kk]={name:e.name,qty:0}; merged[kk].qty+=(e.qty||1);}
+    });
   });
-  const keys=Object.keys(merged); if(!keys.length){toast(S.settings.lang==='ja'?'献立がまだありません':'Nothing planned yet');return;}
+  const keys=Object.keys(merged); if(!keys.length){toast(S.settings.lang==='ja'?'今週の献立がありません':'Nothing planned for this week');return;}
   keys.forEach(k=>addItem(merged[k].name,merged[k].qty,true)); save();
   toast((S.settings.lang==='ja'?'追加：':'Added ')+keys.length); switchTab('list');
 }
@@ -1028,10 +1139,9 @@ const STATUS_OPTS=['School','Study at home','Work'];
 const SCHED_FULLNAME={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
 // Editing is restricted to whoever is registered as 'secondary' (Noah). Mum's device (primary,
 // or unknown/first-run) always gets the read-only view — safer default than assuming edit rights.
-function canEditSchedule(){
-  const mem=(S.settings.members||[]).find(m=>m.name===ROLE);
-  return !!(mem&&mem.role==='secondary');
-}
+function memberRole(name){ const m=(S.settings.members||[]).find(x=>x&&x.name===name); return m?m.role:''; }
+function isPrimaryDevice(){ return memberRole(ROLE)==='primary'; }
+function canEditSchedule(){ return memberRole(ROLE)==='secondary'; }
 // Resolve the effective day entry: this week's override if present, else the template.
 function scheduleDayFor(wk,d){
   const wobj=S.schedule.weeks[wk]; if(wobj&&wobj[d]) return {entry:wobj[d],isOverride:true};
@@ -1186,6 +1296,8 @@ function renderSettings(){
     :(liveKey?(ja?'もう1台にも同じコードを入れてください。':'The other phone needs this same code.')
              :(ja?'コードを設定するまで、この端末は同期しません。':'This phone will not sync until a code is set.'));
   const si=$('#syncInfo'); if(si) si.textContent=CLOUD?(liveKey||(ja?'共有コード未設定':'No share code set')):'Add Supabase keys to enable';
+  let pre=null; try{ pre=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
+  const ujr=$('#undoJoinRow'); if(ujr) ujr.style.display=pre?'':'none';
   // aisle order (editable)
   const ob=$('#catOrderBody'); ob.innerHTML='';
   const order=(S.catOrder||[]).filter(id=>catObj(id));
@@ -1237,10 +1349,43 @@ function addAisle(){
 }
 
 /* ---------- realtime polling during a shop ---------- */
-function startPolling(){ stopPolling(); if(!canSync()) return; pollTimer=setInterval(async()=>{
-  const remote=await cloudPull(); if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){ const role=ROLE; S=remote; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} if($('#view-list').classList.contains('active')) renderList(); }
-},5000); }
+/* Polling used to run ONLY during a shop session, which meant an item added at home
+   was never pulled before the next save overwrote it. Now it runs whenever the app is
+   open - fast during a shop, relaxed otherwise - plus whenever the phone comes back
+   to the foreground, which is what actually matters on iOS. */
+let pulling=false;
+async function syncNow(){
+  if(!canSync()||pulling) return; pulling=true;
+  try{
+    const remote=await cloudPull();
+    if(remote){
+      const merged=mergeState(S,remote);
+      const changedHere=!sameState(merged,S);
+      const aheadOfRow=!sameState(merged,remote);
+      const role=ROLE; S=merged; normalizeState(); ROLE=role;
+      try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
+      if(changedHere) rerenderActive();
+      if(aheadOfRow) save();          // we hold something the row does not - publish it
+      setSync('ok');
+    }
+  }catch(e){ setSync('err'); }
+  pulling=false;
+}
+function pollDelay(){ return (S.session&&S.session.active)?5000:20000; }
+function startPolling(){ stopPolling(); if(!canSync()) return; pollTimer=setInterval(syncNow,pollDelay()); }
 function stopPolling(){ if(pollTimer){clearInterval(pollTimer); pollTimer=null;} }
+/* Re-render whatever tab is actually open. This used to re-render the List tab only,
+   so a poll landing while you were on Plan/Meals/Schedule left stale data on screen. */
+function rerenderActive(){
+  if(!document.body) return;
+  const mr=$('#modalRoot'); if(mr&&mr.innerHTML) return;        // never yank a modal away mid-edit
+  const ae=document.activeElement;
+  if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;  // nor a field being typed into
+  const on=$$('nav.tabs button').filter(b=>b.classList.contains('on'))[0];
+  const t=on&&on.dataset&&on.dataset.tab; if(!t) return;
+  const fn={list:renderList,plan:renderPlan,meals:renderMeals,sched:renderSchedule,set:renderSettings}[t];
+  if(fn) try{ fn(); }catch(e){}
+}
 
 /* ---------- modal + toast ---------- */
 function openModal(html,after,center){
@@ -1290,10 +1435,11 @@ function bind(){
   $$('nav.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
   $('#addBtn').onclick=()=>{const v=$('#addInput').value; if(v.trim()){addItem(v); $('#addInput').value=''; renderList(); $('#addInput').focus();}};
   $('#addInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); $('#addBtn').click();}});
-  $('#aisleSw').onclick=()=>{S.settings.aisle=!S.settings.aisle; save(); renderList();};
+  // A deliberate mid-shop toggle beats the remembered value.
+  $('#aisleSw').onclick=()=>{S.settings.aisle=!S.settings.aisle; if(S.session) delete S.session.prevAisle; save(); renderList();};
   $('#aisleSw').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); $('#aisleSw').click();}});
   $('#freqBtn').onclick=openFreq;
-  $('#checkoutBtn').onclick=()=>{ if(!S.session||!S.session.active){ S.session={active:true,type:S.settings.aisle?'weekly':'quick',startedAt:Date.now()}; save(); } confirmCheckout(); };
+  $('#checkoutBtn').onclick=()=>{ if(!S.session||!S.session.active){ S.session={active:true,type:S.settings.aisle?'weekly':'quick',startedAt:Date.now(),prevAisle:S.settings.aisle}; save(); } confirmCheckout(); };
   $('#buildListBtn').onclick=buildListFromPlan;
   $('#newMealBtn').onclick=()=>openMealEdit(null);
   $('#addAisleBtn').onclick=addAisle;
@@ -1302,11 +1448,29 @@ function bind(){
   $('#storeInp').onchange=e=>{S.settings.store=e.target.value.trim(); save();};
   $('#budgetInp').onchange=e=>{S.settings.monthlyBudget=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
   $('#shareSetupBtn').onclick=()=>openShareSetup();
+  $('#undoJoinBtn').onclick=()=>{
+    const ja=S.settings.lang==='ja';
+    let raw=null; try{ raw=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
+    if(!raw){ toast(ja?'元に戻せるデータがありません':'Nothing to undo'); return; }
+    if(!confirm(ja?'参加する前の状態にこの端末を戻しますか？共有コードはそのままです。'
+                  :'Restore this phone to how it was before the last join? The share code stays as it is.')) return;
+    try{
+      const prevState=JSON.parse(raw), key=S.settings.shareKey, role=ROLE;
+      S=prevState; normalizeState(); S.settings.shareKey=key; ROLE=role;
+      try{ localStorage.removeItem(LS_KEY+'_prejoin'); }catch(e){}
+      save(); applyLang(); switchTab('list'); toast(ja?'元に戻しました':'Restored');
+    }catch(e){ toast(ja?'戻せませんでした':'Could not restore'); }
+  };
   $('#reloadBtn').onclick=async()=>{if(!canSync()){openShareSetup(); return;} const r=await cloudPull(); if(r){const role=ROLE; S=r; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list'); toast(S.settings.lang==='ja'?'読み込みました':'Reloaded');} else toast('Nothing in cloud');};
   $('#resetBtn').onclick=()=>{if(confirm('Reset everything on this device?')){S=blank(); save(); applyLang(); switchTab('list');}};
 }
 function normalizeState(){
-  const b=blank(); S=Object.assign(b,S||{}); S.settings=Object.assign(b.settings,S.settings||{});
+  const d=blank(), prev=S||{};
+  // Object.assign(d, prev) makes d and S THE SAME OBJECT, which turned the settings
+  // line below into a self-assign - every new default was silently dropped, which is
+  // why weekBudget and members each needed their own hand-written fallback. Copy.
+  S=Object.assign({},d,prev);
+  S.settings=Object.assign({},d.settings,prev.settings||{});
   if(!Array.isArray(S.cats)||!S.cats.length) S.cats=DEFAULT_CATS.map(c=>({...c}));
   // ensure default cats exist
   DEFAULT_CATS.forEach(dc=>{ if(!S.cats.find(c=>c.id===dc.id)) S.cats.push({...dc}); });
@@ -1314,8 +1478,9 @@ function normalizeState(){
   S.cats.forEach(c=>{ if(!S.catOrder.includes(c.id)) S.catOrder.push(c.id); });
   S.list=S.list||[]; S.catalog=S.catalog||{}; S.meals=S.meals||{}; S.plan=S.plan||{}; S.overrides=S.overrides||{};
   S.requests=S.requests||[]; S.spend=S.spend||[]; if(S.session===undefined) S.session=null;
-  if(S.settings.weekBudget===undefined) S.settings.weekBudget=null;   // {week, amount} manual override, or null for auto
-  if(!S.settings.members) S.settings.members=[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}];
+  if(!S.tombs||typeof S.tombs!=='object') S.tombs={};
+  if(!Array.isArray(S.settings.members)||!S.settings.members.length)
+    S.settings.members=[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}];
   // Schedule: weekly template + per-week overrides. Migrate anything missing/malformed to safe defaults.
   if(!S.schedule||typeof S.schedule!=='object') S.schedule=blankSchedule();
   if(!S.schedule.template||typeof S.schedule.template!=='object') S.schedule.template={};
@@ -1333,6 +1498,26 @@ function normalizeState(){
   // categorize() returns any manual override first, so deliberate corrections are never touched.
   S.list.forEach(it=>{ if(it.cat==='other'){ const c=categorize(it.name); if(c!=='other') it.cat=c; } });
   Object.values(S.catalog).forEach(c=>{ if(c.cat==='other'){ const nc=categorize(c.name); if(nc!=='other') c.cat=nc; } });
+  pruneState();
+}
+/* Nothing here used to be cleaned up, so plan days, answered requests and their
+   base64 photos accumulated forever - in localStorage and in every cloud push. */
+function pruneState(){
+  const now=Date.now(), day=864e5;
+  const daysAgo=k=>iso(new Date(now-k*day));
+  // tombstones only need to outlive the other phone catching up
+  Object.keys(S.tombs).forEach(id=>{ if(!(S.tombs[id]>now-14*day)) delete S.tombs[id]; });
+  // planned days older than a fortnight
+  Object.keys(S.plan).forEach(k=>{ if(/^\d{4}-\d{2}-\d{2}$/.test(k)){ if(k<daysAgo(14)) delete S.plan[k]; } else delete S.plan[k]; });
+  // answered requests: photo dropped after a day, entry after a week, hard cap 50
+  const phCut=now-day, rCut=now-7*day;
+  S.requests=S.requests.filter(r=>r&&typeof r==='object'&&(r.status==='pending'||(r.at||0)>rCut)).slice(-50);
+  S.requests.forEach(r=>{ if(r.status!=='pending'&&r.photo&&(r.at||0)<phCut) r.photo=''; });
+  // week overrides for weeks that have been and gone
+  const wkCut=weekKey(new Date(now-21*day));
+  Object.keys(S.schedule.weeks).forEach(wk=>{ if(wk<wkCut) delete S.schedule.weeks[wk]; });
+  // spend entries older than a year are not used by any view
+  S.spend=S.spend.filter(x=>x&&typeof x.at==='number'&&x.at>now-365*day);
 }
 
 /* ---------- boot ---------- */
@@ -1354,7 +1539,10 @@ async function boot(){
     const remote=await cloudPull();
     if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){const role=ROLE; S=remote; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list');}
     setSync('ok'); cloudPush();
-    if(S.session&&S.session.active) startPolling();
+    startPolling();
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncNow(); });
+    window.addEventListener('focus',syncNow);
+    window.addEventListener('online',syncNow);
   } else setSync(CLOUD?'nokey':'off');
 }
 boot();
