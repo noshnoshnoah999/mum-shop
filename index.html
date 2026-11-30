@@ -16,7 +16,7 @@
      backgrounds it sits on (4.5:1 or better). The old --muted (#8a7a6a on #e8d9c8,
      about 2.9:1) is what made "Your list is empty" and the aisle subtitle hard to read. */
   :root{
-    --bg:#f1e7da; --card:#fffaf3; --card2:#f7eee2; --ink:#2a1f16; --muted:#5c4b3b; --faint:#77634f;
+    --bg:#f1e7da; --card:#fffaf3; --card2:#f7eee2; --ink:#2a1f16; --muted:#3a2c20; --faint:#665240;
     --line:#e3d4c1; --accent:#7a5640; --accent-d:#563a28; --accent-soft:#ecdcc8;
     --coral:#a8461c; --coral-soft:#f7e1d5; --ok:#3d6e2f; --ok-soft:#e2eed9;
     --radius:20px; --tap:52px;
@@ -36,8 +36,8 @@
   header{position:sticky; top:0; z-index:30; background:linear-gradient(var(--bg) 78%, rgba(241,231,218,0)); padding:calc(12px + env(safe-area-inset-top)) 0 8px;}
   .hrow{display:flex; align-items:center; justify-content:space-between; gap:10px;}
   header h1{font-size:28px; margin:0; font-weight:800; letter-spacing:-.025em;}
-  .datetime{font-size:14px; color:var(--muted); font-weight:600; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
-  .syncdot{display:inline-flex; align-items:center; gap:5px; border:0; background:none; padding:0; font-size:14px; font-weight:700; color:var(--muted);}
+  .datetime{font-size:15px; color:var(--muted); font-weight:600; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .syncdot{display:inline-flex; align-items:center; gap:5px; border:0; background:none; padding:0; font-size:15px; font-weight:700; color:var(--muted);}
   .syncdot i{width:8px; height:8px; border-radius:50%; background:var(--ok); display:inline-block;}
   .syncdot.bad{color:var(--coral); cursor:pointer;} .syncdot.bad i{background:var(--coral);}
   .receiptbtn{display:inline-flex; align-items:center; gap:7px; height:46px; padding:0 16px; border:0; border-radius:999px; background:var(--accent); color:#fff; font-size:16px; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(86,58,40,.25); white-space:nowrap;}
@@ -49,15 +49,15 @@
   @keyframes rise{from{transform:translateY(40px); opacity:.5;} to{transform:none; opacity:1;}}
 
   nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:40; background:rgba(255,250,243,.94); backdrop-filter:saturate(180%) blur(16px); -webkit-backdrop-filter:saturate(180%) blur(16px); border-top:1px solid var(--line); display:flex; padding:6px 6px calc(6px + env(safe-area-inset-bottom));}
-  nav.tabs button{flex:1; background:none; border:0; padding:7px 0 6px; color:var(--muted); font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; border-radius:14px;}
+  nav.tabs button{flex:1; background:none; border:0; padding:7px 0 6px; color:var(--muted); font-size:13px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; border-radius:14px;}
   nav.tabs button .ic{font-size:22px; line-height:1;}
   nav.tabs button.on{color:var(--accent-d); background:var(--accent-soft);}
 
   .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
   .pad{padding:16px;}
   .sec-title{font-size:14px; font-weight:800; color:var(--muted); letter-spacing:.03em; text-transform:uppercase; margin:24px 4px 10px; display:flex; align-items:center; gap:8px;}
-  .sub{font-size:15px; color:var(--muted); margin-top:2px; font-weight:500;}
-  .hint{font-size:15px; color:var(--muted); margin:6px 4px 12px; font-weight:500;}
+  .sub{font-size:16.5px; color:var(--muted); margin-top:2px; font-weight:600;}
+  .hint{font-size:17px; color:var(--muted); margin:6px 4px 12px; font-weight:600; line-height:1.45;}
   .catchip{display:inline-flex; align-items:center; gap:8px; padding:6px 4px; font-size:16px; font-weight:800; margin:20px 2px 8px; color:var(--ink);}
   .catchip .em{font-size:18px;} .catchip .n{color:var(--muted); font-weight:700;}
 
@@ -68,10 +68,10 @@
   .check{width:34px; height:34px; border-radius:11px; border:2.5px solid #c9b49c; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; font-weight:800; cursor:pointer; background:var(--card);}
   .check.done{background:var(--ok); border-color:var(--ok); animation:pop .3s;}
   .row .name{flex:1; min-width:0; font-weight:650; font-size:18px; cursor:pointer; word-break:break-word;}
-  .row .name .for{display:block; font-size:14px; color:var(--muted); font-weight:600; margin-top:1px;}
+  .row .name .for{display:block; font-size:15.5px; color:var(--muted); font-weight:600; margin-top:1px;}
   .row.done .name{color:var(--muted); text-decoration:line-through;}
   .qtybtn{display:flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:12px; padding:7px 11px; background:var(--card2); cursor:pointer; font-size:16px; font-weight:800; color:var(--ink); white-space:nowrap;}
-  .qtybtn small{color:var(--muted); font-weight:700; font-size:13px;}
+  .qtybtn small{color:var(--muted); font-weight:700; font-size:14.5px;}
   .del{border:0; background:none; color:var(--faint); font-size:22px; cursor:pointer; width:40px; height:44px; flex:0 0 auto;}
 
   .addbar{display:flex; gap:10px; margin:14px 0 8px;}
@@ -116,19 +116,19 @@
   .hero .lbl{font-size:16px; font-weight:800; color:var(--muted);}
   .hero .huge{font-size:46px; font-weight:850; letter-spacing:-.03em; line-height:1.1; margin:4px 0 2px; font-variant-numeric:tabular-nums;}
   .hero .huge.over{color:var(--coral);}
-  .hero .of{font-size:16px; color:var(--muted); font-weight:600;}
+  .hero .of{font-size:16.5px; color:var(--muted); font-weight:650;}
   .two{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
   .two .card{padding:14px 16px;}
   .two .v{font-size:24px; font-weight:850; font-variant-numeric:tabular-nums; margin-top:2px;}
   .two .v.over{color:var(--coral);}
   .rcpt{display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); cursor:pointer;}
   .rcpt:last-child{border-bottom:0;}
-  .rcpt .when{flex:1; font-weight:700;} .rcpt .when small{display:block; font-size:14px; color:var(--muted); font-weight:600;}
+  .rcpt .when{flex:1; font-weight:700;} .rcpt .when small{display:block; font-size:15px; color:var(--muted); font-weight:600;}
   .rcpt .amt{font-weight:850; font-size:18px; font-variant-numeric:tabular-nums;}
 
   .req{display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line);}
   .req img{width:46px; height:46px; border-radius:10px; object-fit:cover; background:var(--bg);}
-  .req .rt{flex:1; font-weight:700; font-size:16px;} .req .rt small{display:block; color:var(--muted); font-weight:600; font-size:13px;}
+  .req .rt{flex:1; font-weight:700; font-size:16px;} .req .rt small{display:block; color:var(--muted); font-weight:600; font-size:14.5px;}
   .req .yn{display:flex; gap:7px;}
   .req .yn button{width:44px; height:44px; border-radius:12px; border:0; font-size:19px; cursor:pointer; font-weight:800;}
   .req .yn .y{background:var(--ok-soft); color:var(--ok);} .req .yn .n{background:var(--coral-soft); color:var(--coral);}
@@ -136,14 +136,14 @@
   .meal{padding:16px; margin-bottom:12px;}
   .meal .mtop{display:flex; align-items:center; justify-content:space-between; gap:10px;}
   .meal .mname{font-weight:800; font-size:19px;}
-  .meal .ings{font-size:15px; color:var(--muted); font-weight:600; margin:6px 0 0;}
+  .meal .ings{font-size:16.5px; color:var(--muted); font-weight:600; margin:6px 0 0;}
   .meal .status{display:inline-flex; align-items:center; gap:6px; font-size:15px; font-weight:800; color:var(--ok); margin-top:10px;}
   .iconbtn{width:44px; height:44px; border:1.5px solid var(--line); background:var(--card2); border-radius:12px; font-size:18px; cursor:pointer; flex:0 0 auto; color:var(--accent-d);}
 
   .pick{display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--line); cursor:pointer;}
   .pick:last-child{border-bottom:0;}
   .pick .check{width:30px; height:30px; font-size:17px;}
-  .pick .pn{flex:1; font-weight:650;} .pick .pn small{display:block; font-size:13.5px; color:var(--muted); font-weight:600;}
+  .pick .pn{flex:1; font-weight:650;} .pick .pn small{display:block; font-size:15px; color:var(--muted); font-weight:600;}
 
   .set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line);}
   .set-row:last-child{border-bottom:0;} .set-row .lbl{flex:1; font-weight:650;}
@@ -172,7 +172,7 @@
   .ingedit{display:flex; gap:8px; margin-top:8px; align-items:center;}
   .ingedit input.n{flex:1;} .ingedit input.q{width:66px; text-align:center;}
   .ingedit .x{border:0; background:none; color:var(--faint); font-size:22px; cursor:pointer; width:40px; height:44px;}
-  .empty{text-align:center; color:var(--muted); padding:40px 22px; font-weight:650; font-size:17px;}
+  .empty{text-align:center; color:var(--muted); padding:40px 22px; font-weight:700; font-size:18px; line-height:1.45;}
   .empty .big{font-size:40px; display:block; margin-bottom:10px;}
   .hidden{display:none !important;}
   .fold{margin:14px 0 10px;}
@@ -494,6 +494,7 @@ function setSync(state){
   const pill=$('#syncPill'); if(!pill) return;
   $('#syncTxt').textContent=txt; pill.classList.toggle('bad',bad);
   pill.onclick=(state==='nokey')?(()=>openShareSetup()):(state==='norow'?(()=>switchTab('set')):null);
+  const si=$('#syncInfo'); if(si) si.textContent=syncInfoText();
 }
 
 /* ---------- default aisles, keyword rules, units ---------- */
@@ -1105,9 +1106,9 @@ function renderBudget(){
     z.innerHTML=`<div class="card hero"><div class="lbl">${tr('Set your monthly food budget','毎月の食費の予算を決めましょう')}</div>
       <p class="sub" style="margin:6px 0 12px;">${tr('Then you will see how much is left this week and this month, after every receipt.','レシートを入れるたびに、今週・今月の残りが分かります。')}</p>
       <div style="display:flex;gap:10px;align-items:center;"><span style="font-weight:800;font-size:22px;">${esc(cur())}</span>
-      <input type="number" id="b_set" inputmode="numeric" placeholder="60000" style="flex:1;height:56px;font-size:22px;text-align:right;"></div>
+      <input type="text" id="b_set" inputmode="numeric" placeholder="e.g. 60000" style="flex:1;min-width:0;width:100%;height:56px;font-size:22px;text-align:right;"></div>
       <button class="bigbtn" id="b_save" style="margin-top:12px;">${tr('Save budget','予算を保存')}</button></div>`;
-    $('#b_save').onclick=()=>{ const v=Math.round(parseFloat($('#b_set').value)||0); if(v<=0){ toast(tr('Type an amount','金額を入れてください')); return; } setSetting('monthlyBudget',v); renderBudget(); };
+    $('#b_save').onclick=()=>{ const v=Math.round(parseFloat(String($('#b_set').value).replace(/[^\d.]/g,''))||0); /* accepts 60,000 or ¥60000 */ if(v<=0){ toast(tr('Type an amount','金額を入れてください')); return; } setSetting('monthlyBudget',v); renderBudget(); };
     renderReceiptList(z); return;
   }
   const pctW=bi.allowance?Math.min(100,Math.round(bi.spentWeek/bi.allowance*100)):100;
@@ -1298,6 +1299,11 @@ function openReceipt(existing){
 }
 
 /* ---------- SETTINGS ---------- */
+function syncInfoText(){
+  const map={saving:tr('Saving…','保存中…'),ok:tr('Synced with the other phone','もう1台と同期済み'),err:tr('Offline - will sync when back online','オフライン（つながると同期）'),
+    nokey:tr('No share code on this phone','共有コード未設定'),norow:tr('The cloud copy is missing. Ask Noah to check Supabase.','クラウドのデータが見つかりません。'),off:tr('Cloud sync not configured','同期は未設定')};
+  return map[syncState]||'';
+}
 let codeShownUntil=0;
 function renderSettings(){
   const z=$('#setBody'); z.innerHTML='';
@@ -1350,9 +1356,7 @@ function renderSettings(){
   $('#langSel').onchange=e=>{ setSetting('lang',e.target.value); applyLang(); switchTab('set'); };
   $('#curSel').onchange=e=>{ setSetting('currency',e.target.value); renderSettings(); };
   $('#goBudget').onclick=()=>switchTab('budget');
-  const map={saving:tr('Saving…','保存中…'),ok:tr('Synced with the other phone','もう1台と同期済み'),err:tr('Offline - will sync when back online','オフライン（つながると同期）'),
-    nokey:tr('No share code on this phone','共有コード未設定'),norow:tr('The cloud copy is missing. Ask Noah to check Supabase.','クラウドのデータが見つかりません。'),off:tr('Cloud sync not configured','同期は未設定')};
-  $('#syncInfo').textContent=map[syncState]||'';
+  $('#syncInfo').textContent=syncInfoText();
   const ct=$('#codeToggle'); if(ct) ct.onclick=()=>{ codeShownUntil=Date.now()<codeShownUntil?0:Date.now()+20000; renderSettings();
     if(codeShownUntil) setTimeout(()=>{ if(Date.now()>=codeShownUntil&&$('#view-set').classList.contains('active')) renderSettings(); },20200); };
   let pre=null; try{ pre=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
