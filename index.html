@@ -1290,7 +1290,9 @@ function openReceipt(existing){
         const del=$('#r_del'); if(del) del.onclick=()=>{ if(!confirm(tr('Delete this receipt?','このレシートを削除しますか？'))) return;
           tomb(editId); S.spend=S.spend.filter(x=>spendId(x)!==editId); save(); stop(); closeModal(); rerenderActive(); renderLeftStrip(); };
       }
-    },false,stop);
+    },false,stop,
+      // once a new receipt is under way (photo in, or typing the total) a stray tap must not lose it
+      ()=>!(st.photo||(!existing&&st.stage==='confirm'))||confirm(tr('Are you sure you want to close?','閉じてもよろしいですか？')));
   };
   draw();
 }
@@ -1491,12 +1493,13 @@ function rerenderActive(){
 
 /* ---------- modal + toast ---------- */
 let modalOnClose=null;
-function openModal(html,after,center,onClose){
+/* guard(): return false to keep the sheet open after a tap outside it */
+function openModal(html,after,center,onClose,guard){
   const root=$('#modalRoot');
   root.innerHTML=`<div class="modal-bg"><div class="modal${center?' center':''}" role="dialog" aria-modal="true">${html}</div></div>`;
   modalOnClose=onClose||null;
   const t=$('#toast'); if(t){ t.style.opacity='0'; t.style.pointerEvents='none'; }   // never cover a sheet's buttons
-  root.querySelector('.modal-bg').onclick=e=>{ if(e.target.classList.contains('modal-bg')) closeModal(); };
+  root.querySelector('.modal-bg').onclick=e=>{ if(e.target.classList.contains('modal-bg')&&(!guard||guard())) closeModal(); };
   if(after) after();
 }
 function closeModal(){ const f=modalOnClose; modalOnClose=null; $('#modalRoot').innerHTML=''; if(f) try{ f(); }catch(e){} }

@@ -89,20 +89,22 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 400,
-        tools: [{
-          name: "report_receipt",
-          description: "Report what the receipt says.",
-          input_schema: {
-            type: "object",
-            properties: {
-              total: { type: ["integer", "null"], description: "合計 in yen, tax included, or null if unreadable" },
-              store: { type: ["string", "null"] },
-              date: { type: ["string", "null"], description: "YYYY-MM-DD" },
+        thinking: { type: "between_tools" },   // Sonnet 5.5's "thinking off"; with no tools it never thinks
+        output_config: {
+          format: {
+            type: "json_schema",
+            schema: {
+              type: "object",
+              properties: {
+                total: { type: ["integer", "null"], description: "合計 in yen, tax included, or null if unreadable" },
+                store: { type: ["string", "null"] },
+                date: { type: ["string", "null"], description: "YYYY-MM-DD" },
+              },
+              required: ["total", "store", "date"],
+              additionalProperties: false,
             },
-            required: ["total", "store", "date"],
           },
-        }],
-        tool_choice: { type: "tool", name: "report_receipt" },
+        },
         messages: [{
           role: "user",
           content: [
@@ -118,8 +120,9 @@ Deno.serve(async (req) => {
   if (!res.ok) return reply(origin, { ok: false, error: "upstream" }, 502);   // never echo the API's error text
 
   const out = await res.json().catch(() => null);
-  const use = out?.content?.find((c: { type: string }) => c.type === "tool_use");
-  const inp = use?.input || {};
+  const text = out?.content?.find((c: { type: string }) => c.type === "text")?.text;
+  let inp: { total?: unknown; store?: unknown; date?: unknown } = {};
+  try { inp = JSON.parse(text) || {}; } catch { /* cut off or refused: treated as unreadable */ }
   const total = Number.isInteger(inp.total) && inp.total > 0 && inp.total < 1_000_000 ? inp.total : null;
   const store = typeof inp.store === "string" ? inp.store.slice(0, 60) : null;
   const date = typeof inp.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(inp.date) ? inp.date : null;
