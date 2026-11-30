@@ -499,15 +499,14 @@ function setSync(state){
 /* ---------- default aisles, keyword rules, units ---------- */
 /* ---------- default aisles (id, names, emoji, colour) ---------- */
 const DEFAULT_CATS=[
-  {id:'produce',  en:'Produce',        ja:'青果',        em:'🥬', color:'#639922'},
-  {id:'fish',     en:'Fish & seafood', ja:'鮮魚',        em:'🐟', color:'#378add'},
+  {id:'produce',  en:'Fruit & Veg',    ja:'青果',        em:'🥬', color:'#639922'},
+  {id:'fish',     en:'Fish',           ja:'鮮魚',        em:'🐟', color:'#378add'},
   {id:'meat',     en:'Meat',           ja:'精肉',        em:'🥩', color:'#d4537e'},
-  {id:'deli',     en:'Deli',           ja:'惣菜・デリカ', em:'🍱', color:'#ba7517'},
-  {id:'bakery',   en:'Bakery',         ja:'ベーカリー',   em:'🍞', color:'#bb8a1e'},
-  {id:'tofu',     en:'Tofu & fishcake',ja:'豆腐・練り物', em:'🍢', color:'#0f9b8e'},
-  {id:'dairy',    en:'Dairy & eggs',   ja:'乳製品・卵',   em:'🥚', color:'#e0a93b'},
-  {id:'grocery',  en:'Dry goods',      ja:'グロッサリー', em:'🍙', color:'#c2731b'},
-  {id:'seasoning',en:'Seasonings',     ja:'調味料',       em:'🧂', color:'#7f77dd'},
+  {id:'deli',     en:'Ready meals',    ja:'惣菜', em:'🍱', color:'#ba7517'},
+  {id:'bakery',   en:'Bread',          ja:'パン',   em:'🍞', color:'#bb8a1e'},
+  {id:'dairy',    en:'Dairy & chilled',ja:'乳製品・日配',   em:'🥚', color:'#e0a93b'},
+  {id:'grocery',  en:'Rice & pasta',   ja:'米・麺・乾物', em:'🍙', color:'#c2731b'},
+  {id:'seasoning',en:'Sauces & spices',ja:'調味料',       em:'🧂', color:'#7f77dd'},
   {id:'snacks',   en:'Snacks',         ja:'お菓子',       em:'🍪', color:'#d6608a'},
   {id:'drinks',   en:'Drinks',         ja:'飲料・酒',     em:'🧃', color:'#1d9e9e'},
   {id:'frozen',   en:'Frozen',         ja:'冷凍食品',     em:'🧊', color:'#3fa7d6'},
@@ -520,7 +519,7 @@ const RULES=[
   ['drinks',['water','tea','juice','coffee','cola','coke','soda','beer','wine','sake','whisky','whiskey','liquor','drink','水','お茶','緑茶','麦茶','ジュース','コーヒー','コーラ','炭酸','ビール','ワイン','日本酒','焼酎','お酒','酒','飲料','ドリンク']],
   ['seasoning',['salt','soy sauce','soy','shoyu','miso','mirin','vinegar','oil','sauce','ketchup','mayo','mayonnaise','dressing','dashi','stock','spice','curry roux','roux','honey','jam','sugar','塩','醤油','しょうゆ','味噌','みそ','みりん','酢','油','サラダ油','ごま油','ソース','ケチャップ','マヨ','ドレッシング','だし','出汁','胡椒','こしょう','砂糖','さとう','調味料','香辛料','ルー','はちみつ','蜂蜜','ジャム']],
   ['dairy',['milk','egg','eggs','cheese','butter','yoghurt','yogurt','cream','margarine','牛乳','卵','たまご','玉子','チーズ','バター','ヨーグルト','生クリーム','乳製品','マーガリン']],
-  ['tofu',['tofu','natto','aburaage','atsuage','konnyaku','konjac','chikuwa','kamaboko','hanpen','fishcake','豆腐','納豆','厚揚げ','油揚げ','こんにゃく','蒟蒻','ちくわ','かまぼこ','はんぺん','練り物','がんも']],
+  ['dairy',['tofu','natto','kimchi','キムチ','pickles','漬物','つけもの','aburaage','atsuage','konnyaku','konjac','chikuwa','kamaboko','hanpen','fishcake','豆腐','納豆','厚揚げ','油揚げ','こんにゃく','蒟蒻','ちくわ','かまぼこ','はんぺん','練り物','がんも']],
   ['bakery',['bread','baguette','croissant','roll','toast','bagel','muffin','pastry','パン','食パン','バゲット','クロワッサン','ロールパン','トースト','ベーグル']],
   ['deli',['bento','lunchbox','prepared','deli','croquette','korokke','karaage','fried chicken','tempura','potato salad','惣菜','弁当','コロッケ','からあげ','唐揚げ','天ぷら','てんぷら','お寿司','寿司','サラダ','デリ','焼き鳥','焼鳥']],
   ['fish',['fish','salmon','tuna','mackerel','sardine','shrimp','prawn','squid','octopus','clam','oyster','scallop','sashimi','seafood','crab','あじ','アジ','さば','サバ','鮭','さけ','まぐろ','マグロ','いか','イカ','たこ','タコ','えび','エビ','刺身','魚','ぶり','ブリ','ホタテ','あさり','かに','カニ','しらす','たら','鱈']],
@@ -1596,6 +1595,30 @@ function runMigrations(){
     M.v6aisles=Date.now();
   }
   if(!M.v6items){ tidyCatalog(); M.v6items=Date.now(); }
+  if(!M.v6aisles2){ simplifyAisles(); M.v6aisles2=Date.now(); }
+  // anything still filed under the old tofu aisle (e.g. from a phone not yet updated)
+  if(!S.cats.some(c=>c.id==='tofu')){
+    const fix=o=>{ if(o&&o.cat==='tofu') o.cat='dairy'; };
+    S.list.forEach(fix); Object.values(S.catalog).forEach(fix);
+    Object.keys(S.overrides).forEach(k=>{ if(S.overrides[k]==='tofu') S.overrides[k]='dairy'; });
+  }
+}
+/* Noah, 2026-11-30: aisle names were too specific. "Tofu & fishcake" is merged into
+   Dairy as "Dairy & chilled" (same part of the shop), and the rest get plainer names.
+   A name is only changed if it is still the old default, so a name someone chose
+   themselves in Settings is left alone. */
+function simplifyAisles(){
+  const rename={fish:['Fish & seafood','Fish'],deli:['Deli','Ready meals'],bakery:['Bakery','Bread'],
+    dairy:['Dairy & eggs','Dairy & chilled'],grocery:['Dry goods','Rice & pasta'],seasoning:['Seasonings','Sauces & spices'],
+    produce:['Produce','Fruit & Veg']};
+  const renameJa={deli:['惣菜・デリカ','惣菜'],bakery:['ベーカリー','パン'],dairy:['乳製品・卵','乳製品・日配'],grocery:['グロッサリー','米・麺・乾物']};
+  S.cats.forEach(c=>{
+    const r=rename[c.id]; if(r&&c.en===r[0]) c.en=r[1];
+    const j=renameJa[c.id]; if(j&&c.ja===j[0]) c.ja=j[1];
+  });
+  S.cats=S.cats.filter(c=>c.id!=='tofu');
+  S.catOrder=S.catOrder.filter(id=>id!=='tofu');
+  S.aislesAt=Date.now();
 }
 /* The saved-items clean-up Noah approved on 2026-11-30: merge duplicates, drop junk,
    and move things that were filed in the wrong aisle. Only touches keys that exist. */
@@ -1618,7 +1641,7 @@ function tidyCatalog(){
   mergeInto('メンチ x2','メンチ');
   mergeInto('🥕🥕','🥕');
   ['hi','mint'].forEach(k=>{ if(C[k]){ delete C[k]; tomb('cat:'+k); delete S.overrides[k]; } });
-  const recat={'水切りネット':'household','yakult':'dairy','ピルクル':'dairy','kimchi':'tofu','pickles':'tofu',
+  const recat={'水切りネット':'household','yakult':'dairy','ピルクル':'dairy','kimchi':'dairy','pickles':'dairy',
     'wakame':'grocery','mochimugi':'grocery','mustard':'seasoning','all bran flakes':'grocery','lunch pack':'bakery',
     'シャウエッセン':'meat','かき揚げ':'deli','メンチ':'deli','bamboo shoots':'produce','甜麺醤':'seasoning',
     'magic salt':'seasoning','udon soup':'seasoning'};

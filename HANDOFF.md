@@ -26,7 +26,7 @@ What she said, and what changed because of it:
 | Grey text was unreadable ("Your list is empty…", "Sort by aisle…") | All text colours checked for contrast. Muted text went from 2.99:1 to 6.81:1. |
 | She doesn't use the Schedule tab | Removed; Budget took its place. |
 
-Also in v6: rename, saved-items clean-up, drag-to-reorder aisles, share code hidden behind
+Also in v6: simpler aisle names (below), rename, saved-items clean-up, drag-to-reorder aisles, share code hidden behind
 **Show**, several sync bugs fixed (below), and the Supabase INSERT hole closed.
 
 ---
@@ -71,7 +71,7 @@ mum-shop/
   requests:  [...],                                                      // "Can you get this?" (Noah → Mum)
   spend:     [{id, at, total, shop, by, src:'photo'|'typed'}],           // receipts only
   tombs:     { id | 'cat:<key>' | 'meal:<id>': deletedAt },
-  migrations:{ v6plan, v6aisles, v6items },
+  migrations:{ v6plan, v6aisles, v6items, v6aisles2 },
   settings:  { lang, currency, shareKey, monthlyBudget, shops, lastShop, members, _ts:{field:time} },
   updatedAt
 }
@@ -143,6 +143,16 @@ Re-filed: 水切りネット → Household, Yakult/ピルクル → Dairy, kimch
 wakame/mochimugi/All Bran → Dry goods, mustard/甜麺醤/magic salt/udon soup → Seasonings,
 Lunch pack → Bakery, シャウエッセン → Meat, かき揚げ/メンチ → Deli, bamboo shoots → Fruit & Veg.
 Left alone on purpose: Chicken mince vs Chicken breast mince (different products).
+(kimchi/pickles went to Dairy & chilled after the aisle merge below.)
+
+## Aisle names (`simplifyAisles()`, runs once)
+
+Noah found the names too specific. "Tofu & fishcake" is **merged into Dairy as
+"Dairy & chilled"** (same part of the shop); tofu/natto/kimchi/pickles keywords now file
+there, and any item still tagged `tofu` (e.g. from a phone on an old build) is remapped on
+load. Renamed only if still the old default (a name chosen in Settings is kept):
+Fish & seafood → Fish · Deli → Ready meals · Bakery → Bread · Dairy & eggs → Dairy & chilled ·
+Dry goods → Rice & pasta · Seasonings → Sauces & spices · Produce → Fruit & Veg.
 "Other" moved to the end of the aisle order.
 
 ## Supabase
@@ -162,11 +172,11 @@ Pages rebuilds in about a minute; each phone picks up v6 the next time the app i
 ## Testing
 
 v6 was tested with a jsdom harness driving the real `index.html` (two fake phones, one
-fake cloud row, fake receipt function): 91 checks covering the migration on a copy of the
+fake cloud row, fake receipt function): 98 checks covering the migration on a copy of the
 live data, multi-add, meal picker + "for" labels, shopping flow, budget maths (short weeks,
 month change, overspend), the 3.5 s save lock, AI and fallback receipt paths, field-level
 settings merge, tombstones for items/meals/saved items/receipts, aisle-order merge, the
-missing-row create path, and the masked share code. The Edge Function had 13 checks with a
+missing-row create path, and the masked share code, and the aisle merge/renames. The Edge Function had 13 checks with a
 mocked database and API. Screens were checked at iPhone size in Chromium.
 
 ## Known gaps / ideas
