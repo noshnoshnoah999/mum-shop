@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App icon for 'Sour Tomato Girl' — a bright shopping basket with colourful
+"""App icon for 'Food Shopping' — a bright shopping basket with colourful
 groceries poking out, on the brand mocha brown."""
 from PIL import Image, ImageDraw
 

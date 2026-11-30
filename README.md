@@ -1,57 +1,34 @@
-# Sour Tomato Girl 🍅
+# Food Shopping
 
-A supermarket app for Mum — replaces the Notes-app shopping list.
+A shopping app for Mum: one shared list on two phones, meals that fill the list,
+and a food budget that tracks real receipts.
 
 **Live:** https://noshnoshnoah999.github.io/mum-shop/
 
-Single-file PWA (vanilla JS), localStorage-first, syncs to the shared Supabase
-project. Same stack as Nudge — no build step.
+Single-file PWA (vanilla JS, no build step). localStorage-first, syncs both phones
+through the shared Supabase project. See [HANDOFF.md](HANDOFF.md) for how it works.
 
 ## What it does
 
-- **Shopping list** — auto-grouped by supermarket aisle, tick items off as you go.
-- **Aisle-order toggle** — on for a big weekly shop (sorted by store layout),
-  off for a quick "grab a few things" run (plain list).
-- **Meal planner** — a 7-day week; drop a saved meal onto a day.
-- **Saved meals** — each meal holds its ingredients. Plan a meal and
-  "Add planned meals to list" pushes all the ingredients onto the list,
-  merging duplicates and sorting them into aisles automatically.
-- **Price memory** — type a price while shopping; it's saved per item and
-  pre-fills next time. Live estimated total at the bottom.
-- **Smart categorisation** — type any item (EN or 日本語) and it files itself:
-  chicken/とり→ Meat, milk/牛乳 → Dairy, etc. Correct it once and it remembers.
-- **Favourites** — star items for one-tap re-adding.
-- **Quantities** — × steppers on every line.
-- **Bilingual** — English with a 日本語 toggle in Settings.
-- **Offline-first** — works in the shop with bad signal, syncs when back online.
-- **Shared** — both phones use the same *share code* (Settings) to see one list.
+- **List** — type several items at once (`milk, eggs, onion x2`), or tap a usual
+  item. Grouped by aisle in the order you walk the shop. Ingredients show which
+  meal they are for: *Onion ×2 · Bolognese · Hamburg*.
+- **Shopping** — just tick things as they go in the basket. A progress bar appears
+  with one **Done shopping** button; anything not bought stays for next time.
+- **Plan** — meals you mean to cook soon. No day needed.
+- **Meals** — save a dish with its ingredients once. **Add to list** lets you
+  untick what you already have (remembered next time).
+- **Budget** — how much is left this week and this month. Spending comes only from
+  receipts: tap **🧾 Receipt**, take a photo, Claude reads the total, you check it
+  (Save unlocks after 3.5 s), done. Or type the total.
+- **Two phones** — same share code on both (Settings). Mum's and Noah's changes merge.
+- Bilingual (English / 日本語), works offline in the shop.
 
-## Aisle order (default = ヤオコー新浦安店)
+## Setup
 
-Produce → Fish → Meat → Deli → Bakery → Tofu/fishcake → Dairy & eggs →
-Dry goods → Seasonings → Snacks → Drinks → Frozen → Household.
-Re-order any time in **Settings → Aisle order** with the ↑/↓ arrows.
-
-## Setup (one-time)
-
-1. **Supabase table** — open the shared project's SQL editor and run
-   [`supabase_setup.sql`](supabase_setup.sql). Until this is done the app works
-   fully on one device (localStorage) but won't sync between phones.
-2. **GitHub Pages** — already enabled; every `git push` to `main` redeploys.
-
-## Deploy a change to both devices
-
-```sh
-git add -A && git commit -m "..." && git push
-```
-
-Pages rebuilds in ~1 min. On each device the PWA picks up the new version on
-next open (the service worker is network-first for the app shell). To install:
-open the live URL in Safari → Share → **Add to Home Screen**.
-
-## Categorisation: adding the Claude fallback (optional, later)
-
-The dictionary covers everyday items. To catch anything unknown via Claude,
-add a Supabase Edge Function that proxies the Anthropic API (keeps the key
-server-side) and call it from `categorize()` when the dictionary returns
-`other`. Not wired up yet.
+1. `supabase_setup.sql` (fresh install only) and `supabase_v6_upgrade.sql` in the
+   Supabase SQL editor.
+2. Receipt reading: deploy `supabase/functions/read-receipt` and add the
+   `ANTHROPIC_API_KEY` secret — steps in HANDOFF.md. Without it the app still works;
+   receipts are typed in.
+3. GitHub Pages redeploys on every push to `main`.

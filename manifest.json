@@ -1,12 +1,12 @@
 {
-  "name": "Sour Tomato Girl",
-  "short_name": "Sour Tomato",
-  "description": "Shopping list, meal planner, budget and price memory",
+  "name": "Food Shopping",
+  "short_name": "Shopping",
+  "description": "Shopping list, meals and food budget",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4ede4",
+  "background_color": "#f1e7da",
   "theme_color": "#7a5640",
   "icons": [
     {

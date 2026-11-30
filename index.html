@@ -3,298 +3,263 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
-<meta name="theme-color" content="#7a5640" />
+<meta name="theme-color" content="#f1e7da" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-<meta name="apple-mobile-web-app-title" content="Sour Tomato Girl" />
+<meta name="apple-mobile-web-app-title" content="Shopping" />
 <meta name="robots" content="noindex, nofollow" />
 <link rel="manifest" href="manifest.json" />
 <link rel="apple-touch-icon" href="icon-180.png" />
-<title>Sour Tomato Girl</title>
+<title>Food Shopping</title>
 <style>
+  /* v6 palette: same mocha family, but every text colour is checked against the
+     backgrounds it sits on (4.5:1 or better). The old --muted (#8a7a6a on #e8d9c8,
+     about 2.9:1) is what made "Your list is empty" and the aisle subtitle hard to read. */
   :root{
-    --bg:#e8d9c8; --card:#f5ede0; --ink:#2c2218; --muted:#8a7a6a; --line:#d5c4ae;
-    --accent:#7a5640; --accent-d:#5a3d2b; --accent-soft:#ddc9b0;
-    --coral:#c4622f; --warn:#f2e2d0; --gold:#bb8a1e;
-    --radius:16px; --tap:50px;
+    --bg:#f1e7da; --card:#fffaf3; --card2:#f7eee2; --ink:#2a1f16; --muted:#5c4b3b; --faint:#77634f;
+    --line:#e3d4c1; --accent:#7a5640; --accent-d:#563a28; --accent-soft:#ecdcc8;
+    --coral:#a8461c; --coral-soft:#f7e1d5; --ok:#3d6e2f; --ok-soft:#e2eed9;
+    --radius:20px; --tap:52px;
+    --shadow:0 1px 2px rgba(60,40,20,.06), 0 6px 18px rgba(60,40,20,.06);
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0; padding:0;}
   body{
-    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Helvetica Neue",Arial,sans-serif;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Hiragino Sans","Helvetica Neue",Arial,sans-serif;
     background:var(--bg); color:var(--ink); font-size:18px; line-height:1.4;
-    padding-bottom:calc(76px + env(safe-area-inset-bottom));
+    padding-bottom:calc(84px + env(safe-area-inset-bottom));
     -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain;
   }
-  .wrap{max-width:580px; margin:0 auto; padding:0 14px;}
-  header{position:sticky; top:0; z-index:30; background:linear-gradient(var(--bg) 70%, rgba(232,217,200,0)); padding:calc(10px + env(safe-area-inset-top)) 0 6px;}
-  .hrow{display:flex; align-items:center; justify-content:space-between;}
-  header h1{font-size:26px; margin:0; font-weight:800; letter-spacing:-.02em;}
-  .datetime{font-size:13px; color:var(--muted); font-weight:600; margin-top:1px;}
-  .pill{font-size:12.5px; font-weight:700; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 12px; white-space:nowrap;}
-  .view{display:none;} .view.active{display:block; animation:fade .22s ease;}
-  @keyframes fade{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+  button{font-family:inherit; color:inherit;}
+  ::placeholder{color:var(--faint); opacity:1;}
+  .wrap{max-width:600px; margin:0 auto; padding:0 16px;}
+  header{position:sticky; top:0; z-index:30; background:linear-gradient(var(--bg) 78%, rgba(241,231,218,0)); padding:calc(12px + env(safe-area-inset-top)) 0 8px;}
+  .hrow{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  header h1{font-size:28px; margin:0; font-weight:800; letter-spacing:-.025em;}
+  .datetime{font-size:14px; color:var(--muted); font-weight:600; margin-top:2px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;}
+  .syncdot{display:inline-flex; align-items:center; gap:5px; border:0; background:none; padding:0; font-size:14px; font-weight:700; color:var(--muted);}
+  .syncdot i{width:8px; height:8px; border-radius:50%; background:var(--ok); display:inline-block;}
+  .syncdot.bad{color:var(--coral); cursor:pointer;} .syncdot.bad i{background:var(--coral);}
+  .receiptbtn{display:inline-flex; align-items:center; gap:7px; height:46px; padding:0 16px; border:0; border-radius:999px; background:var(--accent); color:#fff; font-size:16px; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(86,58,40,.25); white-space:nowrap;}
+  .receiptbtn:active{transform:scale(.97);}
+  .view{display:none;} .view.active{display:block; animation:fade .2s ease;}
+  @keyframes fade{from{opacity:0; transform:translateY(5px);} to{opacity:1; transform:none;}}
   @keyframes pop{0%{transform:scale(.6);} 60%{transform:scale(1.15);} 100%{transform:scale(1);}}
-  @keyframes slideout{to{opacity:0; transform:translateX(40px); max-height:0; padding-top:0; padding-bottom:0; margin:0;}}
+  @keyframes slideout{to{opacity:0; transform:translateX(40px);}}
   @keyframes rise{from{transform:translateY(40px); opacity:.5;} to{transform:none; opacity:1;}}
 
-  nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:40; background:rgba(220,200,178,.96); backdrop-filter:saturate(180%) blur(14px); border-top:1px solid var(--line); display:flex; padding-bottom:env(safe-area-inset-bottom);}
-  nav.tabs button{flex:1; background:none; border:0; padding:10px 0 8px; color:var(--muted); font-size:11px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; transition:.15s;}
-  nav.tabs button .ic{font-size:23px; line-height:1; transition:transform .15s;}
-  nav.tabs button.on{color:var(--accent-d);} nav.tabs button.on .ic{transform:translateY(-1px) scale(1.08);}
+  nav.tabs{position:fixed; left:0; right:0; bottom:0; z-index:40; background:rgba(255,250,243,.94); backdrop-filter:saturate(180%) blur(16px); -webkit-backdrop-filter:saturate(180%) blur(16px); border-top:1px solid var(--line); display:flex; padding:6px 6px calc(6px + env(safe-area-inset-bottom));}
+  nav.tabs button{flex:1; background:none; border:0; padding:7px 0 6px; color:var(--muted); font-size:12px; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; border-radius:14px;}
+  nav.tabs button .ic{font-size:22px; line-height:1;}
+  nav.tabs button.on{color:var(--accent-d); background:var(--accent-soft);}
 
-  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 1px 2px rgba(0,0,0,.04); overflow:hidden;}
-  .sec-title{font-size:13px; font-weight:800; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; margin:20px 4px 8px; display:flex; align-items:center; gap:8px;}
-  .catchip{display:inline-flex; align-items:center; gap:7px; padding:6px 13px; border-radius:999px; font-size:15px; font-weight:800; margin:18px 0 8px;}
-  .catchip .em{font-size:17px;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden;}
+  .pad{padding:16px;}
+  .sec-title{font-size:14px; font-weight:800; color:var(--muted); letter-spacing:.03em; text-transform:uppercase; margin:24px 4px 10px; display:flex; align-items:center; gap:8px;}
+  .sub{font-size:15px; color:var(--muted); margin-top:2px; font-weight:500;}
+  .hint{font-size:15px; color:var(--muted); margin:6px 4px 12px; font-weight:500;}
+  .catchip{display:inline-flex; align-items:center; gap:8px; padding:6px 4px; font-size:16px; font-weight:800; margin:20px 2px 8px; color:var(--ink);}
+  .catchip .em{font-size:18px;} .catchip .n{color:var(--muted); font-weight:700;}
 
-  .row{display:flex; align-items:center; gap:12px; padding:13px 14px; border-bottom:1px solid var(--line); min-height:var(--tap); position:relative; transition:background .15s;}
+  .row{display:flex; align-items:center; gap:12px; padding:12px 10px 12px 16px; border-bottom:1px solid var(--line); min-height:60px; position:relative;}
   .row:last-child{border-bottom:0;}
-  .row.removing{animation:slideout .35s ease forwards;}
+  .row.removing{animation:slideout .3s ease forwards;}
   .row .stripe{position:absolute; left:0; top:0; bottom:0; width:5px;}
-  .check{width:30px; height:30px; border-radius:9px; border:2.5px solid var(--line); flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; font-size:18px; cursor:pointer; transition:.15s;}
-  .check.done{background:var(--accent); border-color:var(--accent); animation:pop .3s;}
-  .row .name{flex:1; min-width:0; font-weight:600;}
-  .row .name small{display:block; font-size:12px; color:var(--muted); font-weight:600;}
+  .check{width:34px; height:34px; border-radius:11px; border:2.5px solid #c9b49c; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; font-weight:800; cursor:pointer; background:var(--card);}
+  .check.done{background:var(--ok); border-color:var(--ok); animation:pop .3s;}
+  .row .name{flex:1; min-width:0; font-weight:650; font-size:18px; cursor:pointer; word-break:break-word;}
+  .row .name .for{display:block; font-size:14px; color:var(--muted); font-weight:600; margin-top:1px;}
   .row.done .name{color:var(--muted); text-decoration:line-through;}
-  .qtybtn{display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:11px; padding:6px 11px; background:var(--card); cursor:pointer; font-size:15px; font-weight:700; color:var(--ink); white-space:nowrap;}
-  .qtybtn small{color:var(--muted); font-weight:600;}
-  .price{font-size:15px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; min-width:50px; text-align:right; cursor:pointer; border:0; background:none; padding:5px 2px;}
-  .price.noprice{color:var(--accent); font-weight:700;}
-  .del{border:0; background:none; color:#cdcabe; font-size:20px; cursor:pointer; padding:5px;}
+  .qtybtn{display:flex; align-items:center; gap:4px; border:1px solid var(--line); border-radius:12px; padding:7px 11px; background:var(--card2); cursor:pointer; font-size:16px; font-weight:800; color:var(--ink); white-space:nowrap;}
+  .qtybtn small{color:var(--muted); font-weight:700; font-size:13px;}
+  .del{border:0; background:none; color:var(--faint); font-size:22px; cursor:pointer; width:40px; height:44px; flex:0 0 auto;}
 
-  .addbar{display:flex; gap:9px; margin:12px 0 6px;}
-  .addbar input{flex:1; height:var(--tap); border:1px solid var(--line); border-radius:13px; padding:0 15px; font-size:17px; background:var(--card); outline:none; font-weight:600;}
-  .addbar input:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
-  .addbar .go{width:var(--tap); height:var(--tap); border:0; border-radius:13px; background:var(--accent); color:#fff; font-size:27px; cursor:pointer; flex:0 0 auto; transition:transform .12s;}
-  .addbar .go:active{transform:scale(.92);}
-  .chips{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0;}
-  .chip{background:var(--accent-soft); color:var(--accent-d); border:0; border-radius:999px; padding:9px 14px; font-size:15px; cursor:pointer; font-weight:700;}
-  .chip.out{background:var(--card); border:1px solid var(--line); color:var(--muted);}
+  .addbar{display:flex; gap:10px; margin:14px 0 8px;}
+  .addbar input{flex:1; min-width:0; height:var(--tap); border:1.5px solid var(--line); border-radius:16px; padding:0 16px; font-size:17px; background:var(--card); outline:none; font-weight:600; color:var(--ink);}
+  .addbar input:focus{border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft);}
+  .addbar .go{width:var(--tap); height:var(--tap); border:0; border-radius:16px; background:var(--accent); color:#fff; font-size:28px; cursor:pointer; flex:0 0 auto;}
+  .addbar .go:active{transform:scale(.93);}
+  .quick{display:flex; gap:8px; overflow-x:auto; padding:2px 2px 8px; margin:0 -16px; padding-left:16px; padding-right:16px; scrollbar-width:none;}
+  .quick::-webkit-scrollbar{display:none;}
+  .chip{background:var(--card); color:var(--ink); border:1.5px solid var(--line); border-radius:999px; padding:9px 15px; font-size:16px; cursor:pointer; font-weight:700; white-space:nowrap; flex:0 0 auto;}
+  .chip:active{background:var(--accent-soft);}
+  .chip.on{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .chip.more{color:var(--accent-d); background:var(--accent-soft); border-color:var(--accent-soft);}
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
 
-  .bigbtn{display:flex; align-items:center; justify-content:center; gap:9px; width:100%; height:58px; border:0; border-radius:15px; background:var(--accent); color:#fff; font-size:18px; font-weight:800; cursor:pointer; box-shadow:0 2px 8px rgba(122,86,64,.3); transition:transform .12s;}
-  .bigbtn:active{transform:scale(.98);} .bigbtn .ic{font-size:22px;}
-  .bigbtn.coral{background:var(--coral); box-shadow:0 2px 8px rgba(216,90,48,.25);}
-  .bigbtn.ghost{background:var(--card); color:var(--ink); border:1px solid var(--line); box-shadow:none; font-weight:700;}
+  .bigbtn{display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:56px; padding:0 16px; border:0; border-radius:16px; background:var(--accent); color:#fff; font-size:18px; font-weight:800; cursor:pointer; box-shadow:0 3px 10px rgba(86,58,40,.22);}
+  .bigbtn:active{transform:scale(.985);} .bigbtn .ic{font-size:21px;}
+  .bigbtn.ghost{background:var(--card); color:var(--ink); border:1.5px solid var(--line); box-shadow:none; font-weight:750;}
+  .bigbtn.ok{background:var(--ok); box-shadow:0 3px 10px rgba(61,110,47,.25);}
+  .bigbtn.danger{background:var(--card); color:var(--coral); border:1.5px solid #ecc7b4; box-shadow:none;}
+  .bigbtn:disabled{background:#cdbba7; color:#4a3a2c; box-shadow:none; cursor:default; transform:none;}
+  .linkbtn{background:none; border:0; color:var(--accent-d); font-size:16px; font-weight:800; cursor:pointer; padding:8px 0; text-decoration:underline; text-underline-offset:3px;}
 
-  .toggle-row{display:flex; align-items:center; justify-content:space-between; padding:14px;}
-  .sw{width:50px; height:30px; border-radius:999px; background:var(--line); position:relative; cursor:pointer; flex:0 0 auto; transition:.18s;}
-  .sw.on{background:var(--accent);}
-  .sw b{position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:.18s; box-shadow:0 1px 3px rgba(0,0,0,.25);}
-  .sw.on b{left:23px;}
-  .sub{font-size:13.5px; color:var(--muted); margin-top:2px; font-weight:500;}
+  /* week-left strip on the List tab */
+  .leftstrip{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; margin:4px 0 10px; cursor:pointer;}
+  .leftstrip .big{font-size:24px; font-weight:850; letter-spacing:-.01em; font-variant-numeric:tabular-nums;}
+  .leftstrip .big.over{color:var(--coral);}
+  .leftstrip .go{font-size:15px; font-weight:800; color:var(--accent-d); white-space:nowrap;}
 
-  .banner{display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:15px; margin:10px 0; font-weight:700;}
-  .banner.shop{background:linear-gradient(120deg,#5a3d2b,#7a5640); color:#fff;}
-  .banner.shop .amt{margin-left:auto; text-align:right;}
-  .banner.shop .amt b{font-size:22px; display:block;}
-  .banner.shop .amt small{font-size:11px; opacity:.85;}
+  /* shopping progress */
+  .shopbar{padding:14px 16px; margin:10px 0; background:linear-gradient(135deg,#5a3d2b,#7a5640); color:#fff; border:0;}
+  .shopbar .top{display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:800;}
+  .shopbar .prog{height:10px; border-radius:99px; background:rgba(255,255,255,.25); overflow:hidden; margin:10px 0 12px;}
+  .shopbar .prog b{display:block; height:100%; background:#fff; border-radius:99px; transition:width .3s;}
+  .shopbar .bigbtn{background:#fff; color:var(--accent-d); box-shadow:none;}
 
-  .req{display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line);}
-  .req img{width:46px; height:46px; border-radius:10px; object-fit:cover; background:var(--bg);}
-  .req .rt{flex:1; font-weight:700; font-size:15px;} .req .rt small{display:block; color:var(--muted); font-weight:600; font-size:12px;}
-  .req .yn{display:flex; gap:7px;}
-  .req .yn button{width:42px; height:42px; border-radius:11px; border:0; font-size:19px; cursor:pointer; font-weight:800;}
-  .req .yn .y{background:var(--accent-soft); color:var(--accent-d);} .req .yn .n{background:var(--warn); color:var(--coral);}
-
-  .metric{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
-  .metric .m{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px;}
-  .metric .m .lbl{font-size:12.5px; color:var(--muted); font-weight:700;}
-  .metric .m .v{font-size:24px; font-weight:800; margin-top:3px; font-variant-numeric:tabular-nums;}
-  .metric .m .v.over{color:var(--coral);}
-  .bar{height:9px; border-radius:99px; background:var(--line); overflow:hidden; margin-top:9px;}
+  .bar{height:12px; border-radius:99px; background:var(--accent-soft); overflow:hidden; margin-top:10px;}
   .bar b{display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s;}
   .bar b.over{background:var(--coral);}
 
-  .day{margin-bottom:11px;}
-  .day .dhead{display:flex; align-items:baseline; justify-content:space-between; padding:11px 14px 5px;}
-  .day .dname{font-weight:800;} .day .ddate{font-size:13px; color:var(--muted); font-weight:600;}
-  .day.today{border:2px solid var(--accent);} .day.today .dname{color:var(--accent-d);}
-  .planitem{display:flex; align-items:center; gap:10px; padding:10px 14px; border-top:1px solid var(--line);}
-  .planitem .pi{font-size:19px;} .planitem .pname{flex:1; font-weight:600;} .planitem .pkind{font-size:12px; color:var(--muted); font-weight:600;}
-  .addmini{padding:10px 14px; border-top:1px solid var(--line);}
-  .addmini button{background:none; border:0; color:var(--accent-d); font-size:15px; font-weight:800; cursor:pointer; padding:4px 0;}
+  .hero{padding:20px 18px;}
+  .hero .lbl{font-size:16px; font-weight:800; color:var(--muted);}
+  .hero .huge{font-size:46px; font-weight:850; letter-spacing:-.03em; line-height:1.1; margin:4px 0 2px; font-variant-numeric:tabular-nums;}
+  .hero .huge.over{color:var(--coral);}
+  .hero .of{font-size:16px; color:var(--muted); font-weight:600;}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;}
+  .two .card{padding:14px 16px;}
+  .two .v{font-size:24px; font-weight:850; font-variant-numeric:tabular-nums; margin-top:2px;}
+  .two .v.over{color:var(--coral);}
+  .rcpt{display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); cursor:pointer;}
+  .rcpt:last-child{border-bottom:0;}
+  .rcpt .when{flex:1; font-weight:700;} .rcpt .when small{display:block; font-size:14px; color:var(--muted); font-weight:600;}
+  .rcpt .amt{font-weight:850; font-size:18px; font-variant-numeric:tabular-nums;}
 
-  .schedbody{padding:0 14px 12px;}
-  .schedrow{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;}
-  .schedrow:last-child{margin-bottom:0;}
-  .schedlbl{font-size:13px; color:var(--muted); font-weight:700;}
-  .statustags{display:flex; flex-wrap:wrap; gap:6px;}
-  .stag{background:var(--bg); border:1px solid var(--line); color:var(--muted); border-radius:999px; padding:5px 11px; font-size:13px; font-weight:700; cursor:default;}
-  .stag.on{background:var(--accent-soft); color:var(--accent-d); border-color:var(--accent-soft);}
-  .stag.pick{cursor:pointer;}
-  .bentopill{border-radius:999px; padding:5px 12px; font-size:13px; font-weight:700;}
-  .bentopill.yes{background:var(--accent-soft); color:var(--accent-d);}
-  .bentopill.no{background:var(--bg); color:var(--muted); border:1px solid var(--line);}
-  .hometime{font-weight:700;}
-  .hometime.unset{color:var(--muted); font-weight:600; font-style:italic;}
-  .schedoverride{font-size:11px; color:var(--gold); font-weight:700; margin-left:6px;}
+  .req{display:flex; align-items:center; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line);}
+  .req img{width:46px; height:46px; border-radius:10px; object-fit:cover; background:var(--bg);}
+  .req .rt{flex:1; font-weight:700; font-size:16px;} .req .rt small{display:block; color:var(--muted); font-weight:600; font-size:13px;}
+  .req .yn{display:flex; gap:7px;}
+  .req .yn button{width:44px; height:44px; border-radius:12px; border:0; font-size:19px; cursor:pointer; font-weight:800;}
+  .req .yn .y{background:var(--ok-soft); color:var(--ok);} .req .yn .n{background:var(--coral-soft); color:var(--coral);}
 
-  .meal{padding:15px; margin-bottom:11px;}
-  .meal .mtop{display:flex; align-items:center; justify-content:space-between;}
-  .meal .mname{font-weight:800; font-size:18px;}
-  .meal .ings{margin:9px 0 0; padding:0; list-style:none; display:flex; flex-wrap:wrap; gap:7px;}
-  .meal .ings li{font-size:13.5px; background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:4px 10px; font-weight:600;}
+  .meal{padding:16px; margin-bottom:12px;}
+  .meal .mtop{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .meal .mname{font-weight:800; font-size:19px;}
+  .meal .ings{font-size:15px; color:var(--muted); font-weight:600; margin:6px 0 0;}
+  .meal .status{display:inline-flex; align-items:center; gap:6px; font-size:15px; font-weight:800; color:var(--ok); margin-top:10px;}
+  .iconbtn{width:44px; height:44px; border:1.5px solid var(--line); background:var(--card2); border-radius:12px; font-size:18px; cursor:pointer; flex:0 0 auto; color:var(--accent-d);}
 
-  .set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px; border-bottom:1px solid var(--line);}
-  .set-row:last-child{border-bottom:0;} .set-row .lbl{flex:1; font-weight:600;}
-  .ordrow{display:flex; align-items:center; gap:11px; padding:12px 14px; border-bottom:1px solid var(--line);}
-  .ordrow:last-child{border-bottom:0;} .ordrow .oname{flex:1; font-weight:700;}
-  .ordrow .arr{display:flex; gap:5px;}
-  .ordrow .arr button, .ordrow .xbtn{width:40px; height:40px; border:1px solid var(--line); background:var(--card); border-radius:10px; font-size:17px; cursor:pointer; color:var(--accent-d);}
-  .ordrow .xbtn{color:var(--coral);} .ordrow .arr button:disabled{opacity:.3;}
-  select,input[type=number],input[type=text]{font-size:16px; padding:9px 11px; border:1px solid var(--line); border-radius:11px; background:var(--card); color:var(--ink); font-weight:600;}
-  .role-pick{display:flex; gap:8px;} .role-pick button{flex:1; height:46px; border-radius:12px; border:1px solid var(--line); background:var(--card); font-weight:800; cursor:pointer;}
+  .pick{display:flex; align-items:center; gap:12px; padding:12px 4px; border-bottom:1px solid var(--line); cursor:pointer;}
+  .pick:last-child{border-bottom:0;}
+  .pick .check{width:30px; height:30px; font-size:17px;}
+  .pick .pn{flex:1; font-weight:650;} .pick .pn small{display:block; font-size:13.5px; color:var(--muted); font-weight:600;}
+
+  .set-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line);}
+  .set-row:last-child{border-bottom:0;} .set-row .lbl{flex:1; font-weight:650;}
+  .ordrow{display:flex; align-items:center; gap:12px; padding:10px 8px 10px 16px; border-bottom:1px solid var(--line); background:var(--card); touch-action:pan-y;}
+  .ordrow:last-child{border-bottom:0;} .ordrow .oname{flex:1; font-weight:700; cursor:pointer;}
+  .ordrow .em{font-size:20px; width:26px; text-align:center;}
+  .ordrow .handle{width:48px; height:44px; display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--faint); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;}
+  .ordrow.dragging{box-shadow:0 8px 24px rgba(60,40,20,.22); position:relative; z-index:5; border-radius:12px;}
+  .ordrow.hiddencat .oname{color:var(--faint); text-decoration:line-through;}
+  select,input[type=number],input[type=text],input[type=date]{font-size:16px; padding:9px 11px; border:1.5px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); font-weight:650; font-family:inherit;}
+  .role-pick{display:flex; gap:8px;} .role-pick button{flex:1; height:50px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); font-weight:800; font-size:17px; cursor:pointer;}
   .role-pick button.on{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .seg{display:flex; gap:8px; flex-wrap:wrap;}
+  .seg button{flex:1; min-width:28%; min-height:50px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); font-weight:800; font-size:16px; cursor:pointer; padding:6px 4px; white-space:nowrap;}
+  input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none; margin:0;}
+  input[type=number]{-moz-appearance:textfield;}
+  .seg button.on{background:var(--accent); color:#fff; border-color:var(--accent);}
 
-  .modal-bg{position:fixed; inset:0; background:rgba(20,18,12,.45); z-index:60; display:flex; align-items:flex-end; justify-content:center;}
-  .modal{background:var(--card); width:100%; max-width:580px; border-radius:22px 22px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); max-height:90vh; overflow:auto; animation:rise .24s ease;}
-  .modal.center{align-self:center; border-radius:22px; max-width:420px; margin:0 14px; text-align:center;}
-  .modal h2{margin:0 0 12px; font-size:21px; font-weight:800;}
-  .modal label{display:block; font-size:13px; color:var(--muted); margin:14px 2px 6px; font-weight:700;}
-  .modal input[type=text],.modal input[type=number]{width:100%; height:48px; border:1px solid var(--line); border-radius:13px; padding:0 14px; font-size:17px; background:var(--card); font-weight:600;}
+  .modal-bg{position:fixed; inset:0; background:rgba(30,20,10,.45); z-index:60; display:flex; align-items:flex-end; justify-content:center;}
+  .modal{background:var(--card); width:100%; max-width:600px; border-radius:26px 26px 0 0; padding:22px 18px calc(22px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; animation:rise .22s ease;}
+  .modal.center{align-self:center; border-radius:26px; max-width:430px; margin:0 14px; text-align:center;}
+  .modal h2{margin:0 0 12px; font-size:23px; font-weight:850; letter-spacing:-.01em;}
+  .modal label{display:block; font-size:15px; color:var(--muted); margin:16px 2px 7px; font-weight:800;}
+  .modal input[type=text],.modal input[type=number],.modal input[type=date]{width:100%; height:52px; border:1.5px solid var(--line); border-radius:14px; padding:0 14px; font-size:18px; background:var(--card); font-weight:650;}
+  .modal .total-in{font-size:40px !important; height:76px !important; font-weight:850 !important; text-align:right; letter-spacing:-.02em;}
   .ingedit{display:flex; gap:8px; margin-top:8px; align-items:center;}
-  .ingedit input.n{flex:1;} .ingedit input.q{width:62px; text-align:center;}
-  .ingedit .x{border:0; background:none; color:#cdcabe; font-size:21px; cursor:pointer;}
-  .empty{text-align:center; color:var(--muted); padding:44px 22px; font-weight:600;}
-  .empty .big{font-size:38px; display:block; margin-bottom:10px;}
+  .ingedit input.n{flex:1;} .ingedit input.q{width:66px; text-align:center;}
+  .ingedit .x{border:0; background:none; color:var(--faint); font-size:22px; cursor:pointer; width:40px; height:44px;}
+  .empty{text-align:center; color:var(--muted); padding:40px 22px; font-weight:650; font-size:17px;}
+  .empty .big{font-size:40px; display:block; margin-bottom:10px;}
   .hidden{display:none !important;}
-  .donefold{margin:16px 0 10px;}
-  .donefold summary{cursor:pointer; display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:999px; background:var(--accent-soft); color:var(--accent-d); font-weight:800; font-size:15px; list-style:none;}
-  .donefold summary::-webkit-details-marker{display:none;}
-  .donefold[open] summary{margin-bottom:8px;}
-  .checkout-emoji{font-size:64px; animation:pop .5s;}
+  .fold{margin:14px 0 10px;}
+  .fold summary{cursor:pointer; display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border-radius:999px; background:var(--accent-soft); color:var(--accent-d); font-weight:800; font-size:16px; list-style:none;}
+  .fold summary::-webkit-details-marker{display:none;}
+  .fold[open] summary{margin-bottom:10px;}
+  .spinner{width:44px; height:44px; border-radius:50%; border:4px solid var(--accent-soft); border-top-color:var(--accent); animation:spin 0.9s linear infinite; margin:14px auto;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .rimg{width:100%; max-height:200px; object-fit:contain; border-radius:14px; background:var(--card2); display:block; margin:4px 0 6px;}
+  .code{font-family:ui-monospace,Menlo,monospace; font-size:16px; font-weight:800; letter-spacing:.04em; word-break:break-all;}
+  .bigemoji{font-size:60px; animation:pop .5s;}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="hrow">
-      <div><h1 id="viewTitle">Sour Tomato Girl</h1><div class="datetime" id="datetime"></div></div>
-      <span class="pill" id="syncPill">…</span>
+      <div style="min-width:0;"><h1 id="viewTitle">Food Shopping</h1>
+        <div class="datetime"><span id="datetime"></span><button class="syncdot" id="syncPill"><i></i><span id="syncTxt">…</span></button></div></div>
+      <button class="receiptbtn" id="receiptBtn"><span>🧾</span><span id="receiptLbl">Receipt</span></button>
     </div>
   </header>
 
   <!-- LIST -->
   <section id="view-list" class="view active">
-    <div id="sessionZone"></div>
-    <div id="weekBudgetZone"></div>
+    <div id="leftZone"></div>
     <div id="reqZone"></div>
-
-    <div class="card" id="aisleToggleCard">
-      <div class="toggle-row">
-        <div><div style="font-weight:700;" data-t="aisleOrder">Walk the store in order</div><div class="sub" data-t="aisleSub">Sort by aisle for a big shop</div></div>
-        <div class="sw" id="aisleSw" role="switch" tabindex="0"><b></b></div>
-      </div>
-    </div>
-
     <div class="addbar">
-      <input id="addInput" type="text" placeholder="Add an item…" autocomplete="off" enterkeyhint="done" />
+      <input id="addInput" type="text" placeholder="Add items… e.g. milk, eggs, onion x2" autocomplete="off" enterkeyhint="done" />
       <button class="go" id="addBtn" aria-label="Add">+</button>
     </div>
-    <div class="chips">
-      <button class="chip out" id="freqBtn">⭐ <span data-t="freqBtn">Frequently bought</span></button>
-      <span id="favChips" style="display:contents;"></span>
-    </div>
-
+    <div class="quick" id="quickChips"></div>
+    <div id="shopZone"></div>
     <div id="listBody"></div>
     <div id="doneZone"></div>
-
-    <div id="totalBar" style="margin:14px 0;">
-      <div class="card" style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px;">
-        <div><div class="sub" data-t="estTotal">Estimated total</div><div style="font-size:22px; font-weight:800;" id="totalAmt">¥0</div></div>
-        <button class="bigbtn" style="width:auto; height:46px; padding:0 18px; font-size:16px;" id="checkoutBtn"><span data-t="checkout">Checkout</span> →</button>
-      </div>
-    </div>
   </section>
 
   <!-- PLAN -->
   <section id="view-plan" class="view">
-    <div id="budgetZone"></div>
-    <div class="sec-title" data-t="weekPlan">THIS WEEK'S MEALS</div>
-    <div id="weekBody"></div>
-    <button class="bigbtn" id="buildListBtn" style="margin:8px 0;"><span class="ic">🛒</span><span data-t="buildList">Add planned meals to list</span></button>
-    <p class="sub" style="text-align:center;" data-t="buildHint">Ingredients sort into aisles automatically.</p>
+    <p class="hint" id="planHint"></p>
+    <div id="planBody"></div>
+    <button class="bigbtn" id="planAddBtn" style="margin-top:6px;"><span class="ic">＋</span><span id="planAddLbl">Plan a meal</span></button>
   </section>
 
   <!-- MEALS -->
   <section id="view-meals" class="view">
-    <button class="bigbtn" id="newMealBtn" style="margin:4px 0 14px;"><span class="ic">＋</span><span data-t="newMeal">Save a new meal</span></button>
+    <button class="bigbtn" id="newMealBtn" style="margin:4px 0 14px;"><span class="ic">＋</span><span id="newMealLbl">Save a new meal</span></button>
     <div id="mealsBody"></div>
   </section>
 
-  <!-- SCHEDULE -->
-  <section id="view-sched" class="view">
-    <div class="sec-title">WEEKLY TEMPLATE</div>
-    <p class="sub" style="margin:-4px 2px 10px;">Your normal weekly pattern. Repeats every week unless you override a specific day below.</p>
-    <div id="schedTemplateBody"></div>
-
-    <div class="sec-title" style="margin-top:18px;">THIS WEEK</div>
-    <p class="sub" style="margin:-4px 2px 10px;" id="schedWeekHint"></p>
-    <div id="schedWeekBody"></div>
+  <!-- BUDGET -->
+  <section id="view-budget" class="view">
+    <div id="budgetBody"></div>
   </section>
 
   <!-- SETTINGS -->
   <section id="view-set" class="view">
-    <div class="sec-title" data-t="whoTitle">WHO'S USING THIS PHONE</div>
-    <div class="card" style="padding:14px;"><div class="role-pick" id="rolePick"></div>
-      <p class="sub" style="margin:10px 2px 0;" data-t="whoSub">Items you add get tagged with your name so the family can see who added what.</p></div>
-
-    <div class="sec-title" data-t="general">GENERAL</div>
-    <div class="card">
-      <div class="set-row"><span class="lbl" data-t="language">Language</span><select id="langSel"><option value="en">English</option><option value="ja">日本語</option></select></div>
-      <div class="set-row"><span class="lbl" data-t="store">Store</span><input type="text" id="storeInp" style="width:52%;height:42px;" /></div>
-      <div class="set-row"><span class="lbl" data-t="currency">Currency</span><select id="curSel"><option value="¥">¥ Yen</option><option value="£">£ Pound</option><option value="$">$ Dollar</option><option value="€">€ Euro</option></select></div>
-      <div class="set-row"><span class="lbl" data-t="monthBudget">This month's budget</span><span style="display:flex;align-items:center;gap:5px;font-weight:700;"><span id="curSym2">¥</span><input type="number" id="budgetInp" min="0" style="width:110px;height:42px;text-align:right;" /></span></div>
-    </div>
-
-    <div class="sec-title"><span data-t="aisleSetTitle">AISLES</span></div>
-    <div class="card" id="catOrderBody"></div>
-    <button class="bigbtn ghost" id="addAisleBtn" style="margin-top:10px;"><span class="ic">＋</span><span data-t="addAisle">Add an aisle</span></button>
-
-    <div class="sec-title" data-t="pricesTitle">SAVED PRICES</div>
-    <details class="donefold" id="priceFold">
-      <summary id="priceFoldSummary">Saved prices</summary>
-      <input type="text" id="priceSearch" style="width:100%;height:42px;margin-bottom:8px;">
-      <div class="card" id="priceBody"></div>
-    </details>
-
-    <div class="sec-title" data-t="syncTitle">SYNC & DATA</div>
-    <div class="card">
-      <div class="set-row"><span class="lbl"><span data-t="cloud">Cloud sync</span><div class="sub" id="syncInfo"></div></span><span id="syncDot">●</span></div>
-      <div class="set-row" style="display:block;">
-        <span class="lbl" data-t="shareCode">Share code (same on both phones)</span>
-        <div id="shareCodeView" style="margin-top:8px;font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:800;letter-spacing:.04em;word-break:break-all;"></div>
-        <p class="sub" id="shareCodeHint" style="margin:6px 0 0;"></p>
-      </div>
-      <div class="set-row"><button class="bigbtn ghost" id="shareSetupBtn">Set up / change share code</button></div>
-      <div class="set-row" id="undoJoinRow" style="display:none;"><button class="bigbtn ghost" id="undoJoinBtn">Undo the last join</button></div>
-      <div class="set-row"><button class="bigbtn ghost" id="reloadBtn" data-t="reloadCloud">Reload from cloud</button></div>
-      <div class="set-row"><button class="bigbtn ghost" style="color:var(--coral);border-color:#f0d8cd;" id="resetBtn" data-t="reset">Reset everything</button></div>
-    </div>
-    <p class="sub" style="text-align:center; margin:16px 0;">Sour Tomato Girl · v5</p>
+    <div id="setBody"></div>
+    <p class="sub" style="text-align:center; margin:18px 0;">Food Shopping · v6</p>
   </section>
 </div>
 
 <nav class="tabs">
-  <button data-tab="list" class="on"><span class="ic">🛒</span><span data-t="tabList">List</span></button>
-  <button data-tab="plan"><span class="ic">📅</span><span data-t="tabPlan">Plan</span></button>
-  <button data-tab="meals"><span class="ic">🍳</span><span data-t="tabMeals">Meals</span></button>
-  <button data-tab="sched"><span class="ic">📋</span>Schedule</button>
-  <button data-tab="set"><span class="ic">⚙️</span><span data-t="tabSet">Settings</span></button>
+  <button data-tab="list" class="on"><span class="ic">🛒</span><span data-l="tabList">List</span></button>
+  <button data-tab="plan"><span class="ic">📅</span><span data-l="tabPlan">Plan</span></button>
+  <button data-tab="meals"><span class="ic">🍳</span><span data-l="tabMeals">Meals</span></button>
+  <button data-tab="budget"><span class="ic">💴</span><span data-l="tabBudget">Budget</span></button>
+  <button data-tab="set"><span class="ic">⚙️</span><span data-l="tabSet">Settings</span></button>
 </nav>
 
 <div id="modalRoot"></div>
-
 <script>
 /* ============================================================
-   Sour Tomato Girl — shopping PWA (single file, mirrors Nudge).
-   localStorage-first, syncs to shared Supabase (shop_data).
+   Food Shopping — shopping PWA for Mum (single file, no build step).
+   localStorage-first, syncs to the shared Supabase project (table shop_data).
+   v6 (2026-11-30): no per-item prices; spending comes only from receipt totals.
    ============================================================ */
 const SUPABASE = {
   url:'https://epaiazxcdcseijkhrncm.supabase.co',
   anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVwYWlhenhjZGNzZWlqa2hybmNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwMjQ0MzQsImV4cCI6MjA5MjYwMDQzNH0.h2t_kFLZ_YPvuJlzPPiyXVbOnW4Ub_52hdaYosMoOus'
 };
+/* Receipt reading runs in a Supabase Edge Function (supabase/functions/read-receipt).
+   The Claude API key lives ONLY in that function's secrets - never in this file,
+   which GitHub Pages serves publicly. */
+const RECEIPT_FN = SUPABASE.url+'/functions/v1/read-receipt';
+const CONFIRM_MS = 3500;   // a receipt total must be on screen this long before Save unlocks
+const DEFAULT_SHOPS = ['ヤオコー','肉匠かみむら'];
 /* ---------- household share code ----------
    The share code is the ONLY thing protecting this household's cloud row, so it
    must never be hard-coded here: index.html is served publicly from GitHub Pages,
@@ -318,10 +283,220 @@ function newShareKey(){
 function shareKey(){ const k=String((S&&S.settings&&S.settings.shareKey)||'').trim(); return (!k||isBurned(k))?'':k; }
 function canSync(){ return CLOUD&&!!shareKey(); }
 function needsShareSetup(){ return CLOUD&&!shareKey(); }
+
 const CLOUD=!!(SUPABASE.url&&SUPABASE.anon);
 const LS_KEY='shopping_state_v1';
 const ROLE_KEY='shop_role';   // per-device identity (not synced)
 
+/* ---------- state ---------- */
+let S=null, ROLE=null, pollTimer=null, clockTimer=null;
+function blank(){
+  return {
+    list:[], catalog:{}, meals:{}, planned:[], overrides:{},
+    cats: DEFAULT_CATS.map(c=>({...c})),
+    catOrder: DEFAULT_CATS.map(c=>c.id),
+    requests:[], spend:[], tombs:{}, migrations:{},
+    settings:{ lang:'en', currency:'¥', shareKey:'', monthlyBudget:0, shops:DEFAULT_SHOPS.slice(), lastShop:'',
+               members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}], _ts:{} },
+    updatedAt:0
+  };
+}
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const norm=s=>(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Request photos arrive through the shared cloud row, so they are untrusted:
+   accept only a plain base64 image data URL, and escape it before it hits src. */
+function safePhoto(src){
+  return (typeof src==='string'&&src.length<8e6&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))?src:'';
+}
+const ja=()=>!!(S&&S.settings&&S.settings.lang==='ja');
+const tr=(en,jp)=>ja()?jp:en;
+const cur=()=>S.settings.currency||'¥';
+const money=n=>{ const v=Math.round(n||0); return (v<0?'−':'')+cur()+Math.abs(v).toLocaleString('en-US'); };
+function catObj(id){ return (S.cats||DEFAULT_CATS).find(c=>c.id===id)||(S.cats||DEFAULT_CATS).find(c=>c.id==='other'); }
+function catName(id){ const c=catObj(id); return ja()?(c.ja||c.en):c.en; }
+function guessUnit(name){ const n=norm(name); for(const [kws,u] of UNIT_GUESS){ if(kws.some(k=>n.includes(k))) return u; } return 'each'; }
+function unitLabel(u,q){ if(['g','kg','ml','L'].includes(u)) return u; if(u==='each') return ''; return ja()?UNIT_JA[u]:(q>1?u+'s':u); }
+function categorize(name){
+  const n=norm(name); if(!n) return 'other';
+  if(S.overrides[n]) return S.overrides[n];
+  if(S.catalog[n]&&S.catalog[n].cat&&S.catalog[n].cat!=='other') return S.catalog[n].cat;
+  const live=new Set((S.cats||DEFAULT_CATS).filter(c=>!c.hidden).map(c=>c.id));
+  for(const ch of n){ const ec=EMOJI_CAT[ch]; if(ec&&live.has(ec)) return ec; }
+  for(const [cat,kws] of RULES){ if(!live.has(cat)) continue; for(const kw of kws){ if(n.includes(kw)) return cat; } }
+  return 'other';
+}
+
+/* ---------- i18n (tab labels/titles; everything else uses tr()) ---------- */
+const I18N={
+  en:{tabList:'List',tabPlan:'Plan',tabMeals:'Meals',tabBudget:'Budget',tabSet:'Settings',
+      list:'Food Shopping',plan:'Meals this week',meals:'Saved meals',budget:'Budget',set:'Settings'},
+  ja:{tabList:'リスト',tabPlan:'献立',tabMeals:'料理',tabBudget:'予算',tabSet:'設定',
+      list:'Food Shopping',plan:'今週の献立',meals:'保存した料理',budget:'予算',set:'設定'}
+};
+function T(k){ return (I18N[S.settings.lang]||I18N.en)[k]; }
+function applyLang(){
+  $$('[data-l]').forEach(el=>{ const v=T(el.getAttribute('data-l')); if(v!=null) el.textContent=v; });
+  $('#addInput').placeholder=tr('Add items… e.g. milk, eggs, onion x2','追加… 例：牛乳、卵、玉ねぎ x2');
+  $('#receiptLbl').textContent=tr('Receipt','レシート');
+  $('#planAddLbl').textContent=tr('Plan a meal','献立を追加');
+  $('#newMealLbl').textContent=tr('Save a new meal','料理を保存');
+  document.documentElement.lang=S.settings.lang;
+}
+
+/* ---------- settings: every write goes through setSetting ----------
+   Settings used to sync as ONE blob, taken from whichever phone saved anything last.
+   So Noah adding milk on a phone with an old copy of settings could wipe Mum's
+   monthly budget. Now each field carries its own timestamp and merges separately. */
+function aislesChanged(){ S.aislesAt=Date.now(); save(); }
+function setSetting(k,v,noSave){
+  S.settings[k]=v; S.settings._ts=S.settings._ts||{}; S.settings._ts[k]=Date.now();
+  if(!noSave) save();
+}
+
+/* ---------- persistence + sync ---------- */
+let saveTimer=null, storageWarned=false;
+function shedWeight(){
+  const rs=Array.isArray(S.requests)?S.requests:[];
+  rs.forEach(r=>{ if(r&&r.status&&r.status!=='pending') r.photo=''; });
+  S.requests=rs.filter(r=>r&&r.status==='pending').concat(rs.filter(r=>r&&r.status!=='pending').slice(-10));
+}
+function writeLocal(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); return true; }catch(e){ return false; } }
+function save(push=true){
+  S.updatedAt=Date.now();
+  let ok=writeLocal();
+  if(!ok){ shedWeight(); ok=writeLocal(); }
+  if(!ok&&!storageWarned){ storageWarned=true; toast(tr('Cannot save on this phone - storage is full','この端末に保存できません（容量不足）')); }
+  if(ok) storageWarned=false;
+  if(push&&CLOUD){ clearTimeout(saveTimer); saveTimer=setTimeout(cloudPush,600); }
+}
+
+/* ---------- merge engine ----------
+   Two phones share one row. Everything either person can create independently is
+   merged; tombstones (S.tombs) stop a deleted thing coming back from the other
+   phone's stale copy. Tomb keys: plain id for list/requests/spend/planned rows,
+   'cat:<key>' for saved items, 'meal:<id>' for saved meals. */
+function tombsOf(st){ return (st&&st.tombs&&typeof st.tombs==='object')?st.tombs:{}; }
+function tomb(id){ if(!id) return; S.tombs=S.tombs||{}; S.tombs[id]=Date.now(); }
+function untomb(id){ if(S.tombs) delete S.tombs[id]; }
+/* Old spend rows (v5) carry no id; derive a stable one so both phones agree. */
+function spendId(x){ return x.id||('sp_'+x.at+'_'+x.total); }
+function mergeById(lose,win,dead,keyFn){
+  const k=keyFn||(x=>x.id), m=new Map();
+  (Array.isArray(lose)?lose:[]).forEach(x=>{ if(x&&k(x)&&!dead[k(x)]) m.set(k(x),x); });
+  (Array.isArray(win)?win:[]).forEach(x=>{ if(x&&k(x)&&!dead[k(x)]) m.set(k(x),x); });
+  return [...m.values()];
+}
+function mergeKeyed(lose,win,dead,prefix){
+  const out=Object.assign({},lose||{},win||{});
+  Object.keys(out).forEach(k=>{ if(dead[prefix+k]) delete out[k]; });
+  return out;
+}
+function mergeSettings(lose,win){
+  lose=lose||{}; win=win||{};
+  const lt=lose._ts||{}, wt=win._ts||{}, out={}, ts={};
+  new Set([...Object.keys(lose),...Object.keys(win)]).forEach(k=>{
+    if(k==='_ts') return;
+    const a=lt[k]||0, b=wt[k]||0;
+    // the newer write of this one field wins; with no timestamps, the newer phone wins
+    if(!(k in win)||(a>b)){ out[k]=lose[k]; ts[k]=a; } else { out[k]=win[k]; ts[k]=b; }
+    if(!ts[k]) delete ts[k];
+  });
+  out._ts=ts; return out;
+}
+function mergeState(local,remote){
+  if(!remote||typeof remote!=='object') return local;
+  const localNewer=(local.updatedAt||0)>=(remote.updatedAt||0);
+  const win=localNewer?local:remote, lose=localNewer?remote:local;
+  const dead=Object.assign({},tombsOf(lose),tombsOf(win));
+  const out=Object.assign({},lose,win);      // aisles and other whole objects: newer side wins
+  out.tombs=dead;
+  out.list     =mergeById(lose.list,win.list,dead);
+  out.requests =mergeById(lose.requests,win.requests,dead);
+  out.planned  =mergeById(lose.planned,win.planned,dead);
+  out.spend    =mergeById(lose.spend,win.spend,dead,spendId).sort((a,b)=>a.at-b.at);
+  out.catalog  =mergeKeyed(lose.catalog,win.catalog,dead,'cat:');
+  out.meals    =mergeKeyed(lose.meals,win.meals,dead,'meal:');
+  out.overrides=Object.assign({},lose.overrides||{},win.overrides||{});
+  out.migrations=Object.assign({},lose.migrations||{},win.migrations||{});
+  out.settings =mergeSettings(lose.settings,win.settings);
+  // aisles (order, names, hidden) carry their own clock, so adding milk on one phone
+  // cannot undo a reorder made on the other
+  const aisleSrc=((lose.aislesAt||0)>(win.aislesAt||0))?lose:win;
+  out.cats=aisleSrc.cats; out.catOrder=aisleSrc.catOrder; out.aislesAt=Math.max(lose.aislesAt||0,win.aislesAt||0);
+  out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
+  return out;
+}
+/* Compare ignoring updatedAt, so a merge that only moved the clock does not trigger
+   another push - two phones would otherwise ping-pong forever. */
+function sameState(a,b){
+  const strip=o=>{ const c=Object.assign({},o); delete c.updatedAt; return JSON.stringify(c); };
+  try{ return strip(a)===strip(b); }catch(e){ return false; }
+}
+function loadLocal(){ try{const r=localStorage.getItem(LS_KEY); if(r) return JSON.parse(r);}catch(e){} return null; }
+function adopt(next){ const role=ROLE; S=next; normalizeState(); ROLE=role; writeLocal(); }
+
+const H=key=>({apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json','x-shop-key':key});
+let pushing=false, pushAgain=false;
+/* Writes UPDATE the existing row (PATCH). v5 used an upsert, which needed the open
+   INSERT policy that let anyone create unlimited rows. New households are created
+   once through the shop_create_household() function instead (see supabase_setup.sql). */
+async function patchRow(key){
+  const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(key)}&select=user_key`,{
+    method:'PATCH', headers:Object.assign(H(key),{Prefer:'return=representation'}),
+    body:JSON.stringify({data:S,updated_at:new Date().toISOString()})});
+  if(!res.ok) return 'err';
+  const rows=await res.json().catch(()=>[]);
+  return (Array.isArray(rows)&&rows.length)?'ok':'missing';
+}
+async function createRow(key){
+  try{
+    const res=await fetch(`${SUPABASE.url}/rest/v1/rpc/shop_create_household`,{method:'POST',headers:H(key),body:JSON.stringify({p_key:key})});
+    return res.ok;
+  }catch(e){ return false; }
+}
+async function cloudPush(){
+  const key=shareKey(); if(!CLOUD||!key) return;
+  if(pushing){ pushAgain=true; return; }
+  pushing=true; setSync('saving');
+  try{
+    // Read-modify-write: pull and merge first, or this write destroys whatever the
+    // other phone added since our last pull.
+    const remote=await cloudPull(key);
+    if(remote){
+      const merged=mergeState(S,remote);
+      if(!sameState(merged,S)){ adopt(merged); rerenderActive(); }
+    }
+    let r=await patchRow(key);
+    if(r==='missing'&&await createRow(key)) r=await patchRow(key);
+    setSync(r==='ok'?'ok':(r==='missing'?'norow':'err'));
+  }catch(e){ setSync('err'); }
+  pushing=false;
+  if(pushAgain){ pushAgain=false; cloudPush(); }
+}
+async function cloudPull(keyOverride){
+  const key=keyOverride||shareKey(); if(!CLOUD||!key) return null;
+  try{
+    const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(key)}&select=data`,{headers:H(key)});
+    if(!res.ok) return null; const rows=await res.json(); return rows[0]&&rows[0].data?rows[0].data:null;
+  }catch(e){ return null; }
+}
+let syncState='off';
+function setSync(state){
+  if(CLOUD&&!shareKey()) state='nokey';   // no usable code: never claim we are synced
+  if(!CLOUD) state='off';
+  syncState=state;
+  const map={saving:[tr('Saving…','保存中…'),false],ok:[tr('Synced','同期済み'),false],err:[tr('Offline','オフライン'),true],
+    off:[tr('This phone only','この端末のみ'),false],nokey:[tr('Sync off – tap','同期オフ ▸'),true],norow:[tr('Sync problem – tap','同期エラー ▸'),true]};
+  const [txt,bad]=map[state]||map.off;
+  const pill=$('#syncPill'); if(!pill) return;
+  $('#syncTxt').textContent=txt; pill.classList.toggle('bad',bad);
+  pill.onclick=(state==='nokey')?(()=>openShareSetup()):(state==='norow'?(()=>switchTab('set')):null);
+}
+
+/* ---------- default aisles, keyword rules, units ---------- */
 /* ---------- default aisles (id, names, emoji, colour) ---------- */
 const DEFAULT_CATS=[
   {id:'produce',  en:'Produce',        ja:'青果',        em:'🥬', color:'#639922'},
@@ -377,232 +552,43 @@ const UNIT_GUESS=[
 const UNITS=['each','pack','bottle','bag','loaf','can','box','g','kg','ml','L'];
 const UNIT_JA={each:'個',pack:'パック',bottle:'本',bag:'袋',loaf:'斤',can:'缶',box:'箱',g:'g',kg:'kg',ml:'ml',L:'L'};
 
-/* ---------- state ---------- */
-let S=null, ROLE=null, pollTimer=null, clockTimer=null;
-const SCHED_DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-function blankScheduleDay(){ return {status:[], bento:false, homeTime:''}; }
-function blankSchedule(){
-  const t={}; SCHED_DAYS.forEach(d=>t[d]=blankScheduleDay());
-  return {template:t, weeks:{}};
-}
-function blank(){
-  return {
-    list:[], catalog:{}, meals:{}, plan:{}, overrides:{},
-    cats: DEFAULT_CATS.map(c=>({...c})),
-    catOrder: DEFAULT_CATS.map(c=>c.id),
-    requests:[], spend:[], session:null, tombs:{},
-    schedule: blankSchedule(),
-    settings:{ aisle:true, lang:'en', currency:'¥', store:'ヤオコー新浦安店', shareKey:'', monthlyBudget:0, weekBudget:null,
-               members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}] },
-    updatedAt:0
-  };
-}
-const $=(s,r=document)=>r.querySelector(s);
-const $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const norm=s=>(s||'').trim().toLowerCase().replace(/\s+/g,' ');
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const esc=s=>(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-/* Request photos arrive through the shared cloud row, so they are untrusted:
-   accept only a plain base64 image data URL, and escape it before it hits src. */
-function safePhoto(src){
-  return (typeof src==='string'&&src.length<8e6&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src))?src:'';
-}
-const cur=()=>S.settings.currency;
-const money=n=>cur()+(Math.round(n||0)).toLocaleString();
-function catObj(id){ return (S.cats||DEFAULT_CATS).find(c=>c.id===id)||(S.cats||DEFAULT_CATS).find(c=>c.id==='other'); }
-function catName(id){ const c=catObj(id); return S.settings.lang==='ja'?(c.ja||c.en):c.en; }
-function hexA(hex,a){ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
-function guessUnit(name){ const n=norm(name); for(const [kws,u] of UNIT_GUESS){ if(kws.some(k=>n.includes(k))) return u; } return 'each'; }
-function unitLabel(u,q){ if(['g','kg','ml','L'].includes(u)) return u; return S.settings.lang==='ja'?UNIT_JA[u]:(q>1?u+'s':u); }
-
-function categorize(name){
-  const n=norm(name); if(!n) return 'other';
-  if(S.overrides[n]) return S.overrides[n];
-  const live=new Set((S.cats||DEFAULT_CATS).filter(c=>!c.hidden).map(c=>c.id));
-  for(const ch of n){ const ec=EMOJI_CAT[ch]; if(ec&&live.has(ec)) return ec; }
-  for(const [cat,kws] of RULES){ if(!live.has(cat)) continue; for(const kw of kws){ if(n.includes(kw)) return cat; } }
-  return 'other';
-}
-
-/* ---------- i18n ---------- */
-const I18N={
-  en:{aisleOrder:'Walk the store in order',aisleSub:'Sort by aisle for a big shop',estTotal:'Estimated total',checkout:'Checkout',
-    buildList:'Add planned meals to list',buildHint:'Ingredients sort into aisles automatically.',newMeal:'Save a new meal',freqBtn:'Frequently bought',
-    weekPlan:"THIS WEEK'S MEALS",general:'GENERAL',language:'Language',store:'Store',currency:'Currency',monthBudget:"This month's budget",
-    whoTitle:"WHO'S USING THIS PHONE",whoSub:'Items you add get tagged with your name so the family can see who added what.',
-    aisleSetTitle:'AISLES',addAisle:'Add an aisle',pricesTitle:'SAVED PRICES',syncTitle:'SYNC & DATA',cloud:'Cloud sync',shareCode:'Share code (same on both phones)',
-    reloadCloud:'Reload from cloud',reset:'Reset everything',tabList:'List',tabPlan:'Plan',tabMeals:'Meals',tabSet:'Settings',
-    titleList:'Sour Tomato Girl',titlePlan:'Meal planner',titleMeals:'Saved meals',titleSet:'Settings'},
-  ja:{aisleOrder:'売り場の順に並べる',aisleSub:'まとめ買いはアイル順で',estTotal:'合計（目安）',checkout:'お会計',
-    buildList:'献立の材料をリストに追加',buildHint:'材料は自動で売り場ごとに並びます。',newMeal:'献立を保存',freqBtn:'よく買う物',
-    weekPlan:'今週の献立',general:'一般',language:'言語',store:'お店',currency:'通貨',monthBudget:'今月の予算',
-    whoTitle:'この端末を使う人',whoSub:'追加した品にはあなたの名前が付き、家族が誰が追加したか分かります。',
-    aisleSetTitle:'売り場',addAisle:'売り場を追加',pricesTitle:'保存した値段',syncTitle:'同期・データ',cloud:'クラウド同期',shareCode:'共有コード（2台で同じに）',
-    reloadCloud:'クラウドから再読込',reset:'すべてリセット',tabList:'リスト',tabPlan:'献立',tabMeals:'献立集',tabSet:'設定',
-    titleList:'Sour Tomato Girl',titlePlan:'週間献立',titleMeals:'保存した献立',titleSet:'設定'}
-};
-function T(k){ return (I18N[S.settings.lang]||I18N.en)[k]; }
-function applyLang(){
-  const L=I18N[S.settings.lang]||I18N.en;
-  $$('[data-t]').forEach(el=>{const k=el.getAttribute('data-t'); if(L[k]!=null) el.textContent=L[k];});
-  $('#addInput').placeholder=S.settings.lang==='ja'?'商品を追加…':'Add an item…';
-  document.documentElement.lang=S.settings.lang;
-}
-
-/* ---------- persistence + sync ---------- */
-let saveTimer=null;
-let storageWarned=false;
-/* Shed the heaviest thing in state (old request photos) so a full localStorage has
-   a chance of accepting the next write. */
-function shedWeight(){
-  const rs=Array.isArray(S.requests)?S.requests:[];
-  rs.forEach(r=>{ if(r&&r.status&&r.status!=='pending') r.photo=''; });
-  S.requests=rs.filter(r=>r&&r.status==='pending').concat(rs.filter(r=>r&&r.status!=='pending').slice(-10));
-}
-function save(push=true){
-  S.updatedAt=Date.now();
-  let ok=false;
-  try{ localStorage.setItem(LS_KEY,JSON.stringify(S)); ok=true; }catch(e){}
-  if(!ok){ try{ shedWeight(); localStorage.setItem(LS_KEY,JSON.stringify(S)); ok=true; }catch(e){} }
-  // A failed save used to be swallowed silently, so the app kept showing data it had
-  // not stored. Say so once, rather than pretending everything is fine.
-  if(!ok&&!storageWarned){ storageWarned=true;
-    toast(S.settings.lang==='ja'?'この端末に保存できません（容量不足）':'Cannot save on this phone - storage is full'); }
-  if(ok) storageWarned=false;
-  if(push&&CLOUD){clearTimeout(saveTimer); saveTimer=setTimeout(cloudPush,600);}
-}
-
-/* ---------- merge engine ----------
-   Two phones share one row. Pushing the whole state used to overwrite whatever the
-   other phone had done since your last pull, with no error and no way to notice.
-   Anything either person can create independently is now merged by id; tombstones
-   stop a deleted item being resurrected from the other phone's stale copy. */
-function tombsOf(st){ return (st&&st.tombs&&typeof st.tombs==='object')?st.tombs:{}; }
-function tomb(id){ if(!id) return; S.tombs=S.tombs||{}; S.tombs[id]=Date.now(); }
-function untomb(id){ if(S.tombs) delete S.tombs[id]; }
-function mergeById(lose,win,dead){
-  const m=new Map();
-  (Array.isArray(lose)?lose:[]).forEach(x=>{ if(x&&x.id&&!dead[x.id]) m.set(x.id,x); });
-  (Array.isArray(win)?win:[]).forEach(x=>{ if(x&&x.id&&!dead[x.id]) m.set(x.id,x); });
-  return [...m.values()];
-}
-/* Spend rows carry no id, so key them by when+how much: the same checkout can never
-   be counted twice, and neither phone's checkouts are dropped. */
-function mergeSpend(a,b){
-  const m=new Map();
-  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(x=>{
-    if(x&&typeof x.at==='number') m.set(x.at+':'+x.total,x); });
-  return [...m.values()].sort((x,y)=>x.at-y.at);
-}
-function mergeState(local,remote){
-  if(!remote||typeof remote!=='object') return local;
-  const localNewer=(local.updatedAt||0)>=(remote.updatedAt||0);
-  const win=localNewer?local:remote, lose=localNewer?remote:local;
-  const dead=Object.assign({},tombsOf(lose),tombsOf(win));
-  const out=Object.assign({},lose,win);      // settings and other scalars: newer side wins
-  out.tombs=dead;
-  out.list     =mergeById(lose.list,win.list,dead);
-  out.requests =mergeById(lose.requests,win.requests,dead);
-  out.spend    =mergeSpend(lose.spend,win.spend);
-  out.catalog  =Object.assign({},lose.catalog||{},win.catalog||{});
-  out.meals    =Object.assign({},lose.meals||{},win.meals||{});
-  out.overrides=Object.assign({},lose.overrides||{},win.overrides||{});
-  out.plan     =Object.assign({},lose.plan||{},win.plan||{});
-  out.updatedAt=Math.max(local.updatedAt||0,remote.updatedAt||0);
-  return out;
-}
-/* Compare ignoring updatedAt, so a merge that only moved the clock does not trigger
-   another push - two phones would otherwise ping-pong forever. */
-function sameState(a,b){
-  const strip=o=>{ const c=Object.assign({},o); delete c.updatedAt; return JSON.stringify(c); };
-  try{ return strip(a)===strip(b); }catch(e){ return false; }
-}
-function loadLocal(){ try{const r=localStorage.getItem(LS_KEY); if(r) return JSON.parse(r);}catch(e){} return null; }
-let pushing=false;
-async function cloudPush(){
-  const key=shareKey(); if(!CLOUD||!key||pushing) return; pushing=true; setSync('saving');
-  try{
-    // Read-modify-write. Without this the POST below silently destroys anything the
-    // other phone added since our last pull.
-    const remote=await cloudPull(key);
-    if(remote){
-      const merged=mergeState(S,remote);
-      if(!sameState(merged,S)){ const role=ROLE; S=merged; ROLE=role;
-        try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
-        rerenderActive(); }
-      else S.tombs=merged.tombs;
-    }
-    const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?on_conflict=user_key`,{
-      method:'POST',headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates','x-shop-key':key},
-      body:JSON.stringify({user_key:key,data:S,updated_at:new Date().toISOString()})});
-    setSync(res.ok?'ok':'err');
-  }catch(e){setSync('err');}
-  pushing=false;
-}
-async function cloudPull(keyOverride){
-  const key=keyOverride||shareKey(); if(!CLOUD||!key) return null;
-  try{
-    const res=await fetch(`${SUPABASE.url}/rest/v1/shop_data?user_key=eq.${encodeURIComponent(key)}&select=data`,
-      {headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'x-shop-key':key}});
-    if(!res.ok) return null; const rows=await res.json(); return rows[0]&&rows[0].data?rows[0].data:null;
-  }catch(e){ return null; }
-}
-function setSync(state){
-  const pill=$('#syncPill'),dot=$('#syncDot'),info=$('#syncInfo');
-  const ja=!!(S&&S.settings&&S.settings.lang==='ja');
-  if(CLOUD&&!shareKey()) state='nokey';   // no usable code: never claim we are synced
-  const map={saving:['Saving…','#988b7c'],ok:['Synced','#5a3d2b'],err:['Offline','#c4622f'],off:['Local only','#988b7c'],
-             nokey:[ja?'同期オフ ▸':'Sync off ▸','#c4622f']};
-  const [txt,col]=CLOUD?(map[state]||map.off):map.off;
-  if(pill){ pill.textContent=txt; pill.style.color=col;
-    pill.style.cursor=(state==='nokey')?'pointer':'default';
-    pill.onclick=(state==='nokey')?(()=>openShareSetup()):null; }
-  if(dot) dot.style.color=col;
-  if(info) info.textContent=!CLOUD?'Add Supabase keys to enable':(shareKey()||(ja?'共有コード未設定':'No share code set on this phone'));
-}
-
 /* ---------- share-code setup (create or join) ---------- */
 function openShareSetup(){
-  const ja=S.settings.lang==='ja';
   const rotating=isBurned((S.settings.shareKey||'').trim());
   const intro=rotating
-    ?(ja?'この端末の共有コードは、公開されていた古いコードです。新しいコードに変えるまで同期は止まります。'
-        :'This phone is on an old code that was published in a public build. Sync stays off until you switch to a fresh one.')
-    :(ja?'2台で同じコードを使うと、買い物リストが共有されます。'
-        :'Both phones use the same code to share one list.');
-  openModal(`<h2>${ja?'共有コード':'Share code'}</h2>
+    ?tr('This phone is on an old code that was published in a public build. Sync stays off until you switch to a fresh one.','この端末の共有コードは、公開されていた古いコードです。新しいコードに変えるまで同期は止まります。')
+    :tr('Both phones use the same code to share one list.','2台で同じコードを使うと、買い物リストが共有されます。');
+  openModal(`<h2>${tr('Share code','共有コード')}</h2>
     <p class="sub" style="margin:0 2px 14px;">${esc(intro)}</p>
-    <button class="bigbtn" id="sk_create"><span class="ic">✨</span>${ja?'新しいコードを作る':'Create a new code'}</button>
-    <p class="sub" style="margin:8px 2px 18px;">${ja?'1台目でこれを押し、出てきたコードをもう1台に入力します。':'Do this on the first phone, then type the code it shows into the second phone.'}</p>
-    <label>${ja?'または、もう1台のコードを入力':'Or join with an existing code'}</label>
+    <button class="bigbtn" id="sk_create"><span class="ic">✨</span>${tr('Create a new code','新しいコードを作る')}</button>
+    <p class="sub" style="margin:8px 2px 18px;">${tr('Do this on the first phone, then type the code it shows into the second phone.','1台目でこれを押し、出てきたコードをもう1台に入力します。')}</p>
+    <label>${tr('Or join with an existing code','または、もう1台のコードを入力')}</label>
     <input type="text" id="sk_join" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;">
-    <button class="bigbtn ghost" id="sk_joinbtn" style="margin-top:10px;">${ja?'このコードで参加':'Join with this code'}</button>
-    <button class="bigbtn ghost" id="sk_later" style="margin-top:8px;">${ja?'あとで':'Not now'}</button>`,()=>{
-    $('#sk_create').onclick=()=>{
+    <button class="bigbtn ghost" id="sk_joinbtn" style="margin-top:10px;">${tr('Join with this code','このコードで参加')}</button>
+    <button class="bigbtn ghost" id="sk_later" style="margin-top:8px;">${tr('Not now','あとで')}</button>`,()=>{
+    $('#sk_create').onclick=async()=>{
       const k=newShareKey();
-      if(!k){ toast(ja?'この端末ではコードを作れません':'This browser cannot generate a code'); return; }
-      S.settings.shareKey=k; save();          // save() pushes this phone's list up to the new row
+      if(!k){ toast(tr('This browser cannot generate a code','この端末ではコードを作れません')); return; }
+      setSetting('shareKey',k,true);
+      await createRow(k);       // one row per household, created once
+      save();
       showShareCode(k);
     };
     const join=async()=>{
       const raw=$('#sk_join').value;
-      if(isBurned(raw)){ toast(ja?'その古いコードはもう使えません':'That old code can no longer be used'); return; }
+      if(isBurned(raw)){ toast(tr('That old code can no longer be used','その古いコードはもう使えません')); return; }
       const k=normShareKey(raw);
-      if(k.replace(/-/g,'').length<12){ toast(ja?'コードが短すぎます':'That code looks too short'); return; }
+      if(k.replace(/-/g,'').length<12){ toast(tr('That code looks too short','コードが短すぎます')); return; }
       const remote=await cloudPull(k);
       if(remote){
-        // This replaces EVERYTHING, not just the list. The old wording said "list",
-        // which undersold it and cost real data - price memory, spend history and the
-        // monthly budget all go. Say what actually happens, and keep a way back.
-        if(!confirm(ja?'この端末のデータ（リスト・値段の記憶・支出履歴・予算・設定）をすべて、共有中のものに置き換えます。よろしいですか？'
-                      :"This replaces EVERYTHING on this phone - list, saved prices, spend history, budget and settings - with the shared household's. Continue?")) return;
+        if(!confirm(tr("This replaces EVERYTHING on this phone - list, saved items, receipts, budget and settings - with the shared household's. Continue?",
+                       'この端末のデータ（リスト・保存した品・レシート・予算・設定）をすべて、共有中のものに置き換えます。よろしいですか？'))) return;
         try{ localStorage.setItem(LS_KEY+'_prejoin',JSON.stringify(S)); }catch(e){}
-        const role=ROLE; S=remote; normalizeState(); S.settings.shareKey=k; ROLE=role;
-        save(); applyLang(); closeModal(); switchTab('list');
-        toast(ja?'つながりました（設定から元に戻せます）':'Linked - Settings has an undo if that was wrong');
+        adopt(remote); setSetting('shareKey',k,true);
+        save(); applyLang(); closeModal(); switchTab('list'); startPolling();
+        toast(tr('Linked - Settings has an undo if that was wrong','つながりました（設定から元に戻せます）'));
       }else{
-        S.settings.shareKey=k; save(); closeModal(); switchTab('list');
-        toast(ja?'このコードで始めました':'Started on that code');
+        toast(tr('No household uses that code. Check it and try again.','そのコードは見つかりません。確認してもう一度。'));
       }
     };
     $('#sk_joinbtn').onclick=join;
@@ -611,345 +597,238 @@ function openShareSetup(){
   },true);
 }
 function showShareCode(k){
-  const ja=S.settings.lang==='ja';
-  openModal(`<h2>${ja?'新しい共有コード':'Your new share code'}</h2>
-    <p class="sub" style="margin:0 2px 12px;">${ja?'もう1台の「設定 → 共有コード」に、このコードを入力してください。':'Type this into the other phone under Settings, Share code.'}</p>
-    <div style="font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:800;letter-spacing:.06em;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 10px;word-break:break-all;">${esc(k)}</div>
-    <p class="sub" style="margin:12px 2px;">${ja?'このコードを知っている人だけがリストを見られます。SNSなどに貼らないでください。':'Anyone with this code can read and change your list. Keep it in the family and do not post it anywhere.'}</p>
-    <button class="bigbtn" id="sk_done" style="margin-top:6px;">${ja?'完了':'Done'}</button>`,()=>{
-    $('#sk_done').onclick=()=>{ closeModal(); switchTab('set'); };
+  openModal(`<h2>${tr('Your new share code','新しい共有コード')}</h2>
+    <p class="sub" style="margin:0 2px 12px;">${tr('Type this into the other phone under Settings, Share code.','もう1台の「設定 → 共有コード」に、このコードを入力してください。')}</p>
+    <div class="code" style="font-size:20px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:16px 10px;">${esc(k)}</div>
+    <p class="sub" style="margin:12px 2px;">${tr('Anyone with this code can read and change your list. Keep it in the family and do not post it anywhere.','このコードを知っている人だけがリストを見られます。SNSなどに貼らないでください。')}</p>
+    <button class="bigbtn" id="sk_done" style="margin-top:6px;">${tr('Done','完了')}</button>`,()=>{
+    $('#sk_done').onclick=()=>{ closeModal(); switchTab('set'); startPolling(); };
   },true);
 }
 
 /* ---------- ITEMS ---------- */
-function addItem(rawName,qty=1,fromPlan=false,opts={}){
-  const name=(rawName||'').trim(); if(!name) return;
+/* "onion x2", "onion ×2", "2 onions"? -> keep it simple and predictable:
+   a trailing x2 / ×2 / *2 sets the quantity; everything else is the name. */
+function parseEntry(raw){
+  let s=String(raw||'').trim(); let qty=1;
+  const m=s.match(/^(.*?)[\s　]*[x×X*＊]\s*(\d{1,3})$/);
+  if(m&&m[1].trim()){ s=m[1].trim(); qty=Math.max(1,parseInt(m[2],10)); }
+  return {name:s,qty};
+}
+/* Split one typed line into several items: commas, Japanese commas, new lines. */
+function splitEntries(raw){ return String(raw||'').split(/[,，、\n]+/).map(x=>x.trim()).filter(Boolean); }
+
+/* forMeal: name of the dish this is for, so the list can show "Onion ×2 · Bolognese, Hamburg". */
+function addItem(rawName,qty=1,opts={}){
+  const name=(rawName||'').trim(); if(!name) return null;
   const n=norm(name); const cat=opts.cat||categorize(name);
   const cc=S.catalog[n];
   const unit=opts.unit||(cc&&cc.unit)||guessUnit(name);
-  const ex=S.list.find(it=>norm(it.name)===n&&!it.checked);
-  if(ex){ ex.qty+=qty; }
-  else { S.list.push({id:uid(),name,qty,unit,cat,checked:false,addedBy:ROLE||'',addedAt:Date.now()}); }
-  if(!cc) S.catalog[n]={name,cat,price:0,lastPrice:0,unit,fav:false,count:0};
+  let it=S.list.find(x=>norm(x.name)===n&&!x.checked);
+  if(it){ it.qty=Math.round((it.qty+qty)*10)/10; }
+  else { it={id:uid(),name,qty,unit,cat,checked:false,addedBy:ROLE||'',addedAt:Date.now()}; S.list.push(it); }
+  if(opts.forMeal){ it.for=it.for||{}; it.for[opts.forMeal]=(it.for[opts.forMeal]||0)+qty; }
+  if(!cc) S.catalog[n]={name,cat,unit,fav:false,count:0};
   S.catalog[n].count=(S.catalog[n].count||0)+1;
-  if(!fromPlan) save();
+  S.catalog[n].lastAdded=Date.now();
+  untomb('cat:'+n);
+  if(!opts.noSave) save();
+  return it;
 }
-function setQty(it,q,unit){ it.qty=Math.max(1,Math.round(q*10)/10); if(unit) it.unit=unit; const c=S.catalog[norm(it.name)]; if(c&&unit) c.unit=unit; save(); renderList(); }
+function addTyped(raw){
+  const parts=splitEntries(raw); if(!parts.length) return 0;
+  parts.forEach(p=>{ const e=parseEntry(p); addItem(e.name,e.qty,{noSave:true}); });
+  save(); return parts.length;
+}
+const live=it=>(S.list.find(x=>x.id===it.id)||it);   // S can be swapped by a sync while a sheet is open
+function setQty(it,q,unit){ it=live(it); it.qty=Math.max(1,Math.round(q*10)/10); if(unit) it.unit=unit; const c=S.catalog[norm(it.name)]; if(c&&unit) c.unit=unit; save(); renderList(); }
 function delItem(id){
   const it=S.list.find(x=>x.id===id); if(!it) return;
-  const at=S.list.indexOf(it), ja=S.settings.lang==='ja';
+  const at=S.list.indexOf(it);
   tomb(id); S.list=S.list.filter(x=>x.id!==id); save(); renderList();
-  // Ticking has always had an Undo; deleting is more destructive and had none, on a
-  // 20px target sitting next to the price button.
-  toast((ja?'削除：':'Removed ')+it.name, ja?'戻す':'Undo', ()=>{
-    untomb(id); S.list.splice(Math.min(at,S.list.length),0,it); save(); renderList();
-  });
+  toast(tr('Removed ','削除：')+it.name, tr('Undo','戻す'), ()=>{ untomb(id); S.list.splice(Math.min(at,S.list.length),0,it); save(); renderList(); });
 }
-function setPrice(it,val){
-  const p=Math.max(0,Math.round(parseFloat(val)||0)); const n=norm(it.name);
-  const c=S.catalog[n]||(S.catalog[n]={name:it.name,cat:it.cat,price:0,lastPrice:0,unit:it.unit,fav:false,count:0});
-  if(c.price&&c.price!==p) c.lastPrice=c.price;
-  c.price=p; it.price=p; save();
-}
-let lastTick=null;
-function toggleCheck(it,rowEl){
-  if(it.checked){ it.checked=false; it.checkedAt=0; save(); renderList(); return; }
-  // ticking off: if it's never had a price (e.g. a brand-new item), ask before it disappears
-  if(!priceOf(it)){ askPriceThenComplete(it,rowEl); return; }
-  completeTick(it,rowEl);
-}
-function completeTick(it,rowEl){
-  it.checked=true; it.checkedAt=Date.now(); lastTick=it.id;
-  if(rowEl){ rowEl.querySelector('.check').classList.add('done'); rowEl.classList.add('removing');
-    setTimeout(()=>{save(); renderList(); showUndo(it);},340); return; }
-  save(); renderList();
-}
-function askPriceThenComplete(it,rowEl){
-  openModal(`<h2>${esc(it.name)}</h2>
-    <label>${S.settings.lang==='ja'?'いくらでしたか？':'How much was it?'} (${cur()})</label>
-    <input type="number" id="p_val" inputmode="decimal" value="" placeholder="0" style="font-size:24px;font-weight:800;text-align:right;">
-    <p class="sub" style="margin:8px 2px;">${S.settings.lang==='ja'?'保存すると次回から自動で出ます。':'Saved and pre-filled next time you buy it.'}</p>
-    <button class="bigbtn" id="p_save" style="margin-top:8px;">${S.settings.lang==='ja'?'保存してチェック':'Save & tick off'}</button>
-    <button class="bigbtn ghost" id="p_skip" style="margin-top:8px;">${S.settings.lang==='ja'?'スキップ':'Skip'}</button>`,()=>{
-    const v=$('#p_val'); setTimeout(()=>v.focus(),60);
-    const finish=()=>{ closeModal(); completeTick(it,rowEl); };
-    $('#p_save').onclick=()=>{ if(v.value) setPrice(it,v.value); finish(); };
-    $('#p_skip').onclick=finish;
-    v.addEventListener('keydown',e=>{if(e.key==='Enter')$('#p_save').click();});
-  });
-}
-function showUndo(it){
-  toast((S.settings.lang==='ja'?'チェック：':'Ticked: ')+it.name, S.settings.lang==='ja'?'戻す':'Undo', ()=>{
-    const t=S.list.find(x=>x.id===it.id); if(t){t.checked=false; t.checkedAt=0; save(); renderList();}
-  });
+function forText(it){
+  const f=it.for&&typeof it.for==='object'?Object.entries(it.for):[];
+  if(!f.length) return '';
+  return f.map(([m,q])=>q>1?`${m} ×${q}`:m).join(' · ');
 }
 
-function priceOf(it){ const c=S.catalog[norm(it.name)]; return (c&&c.price)||it.price||0; }
+/* ---------- ticking = shopping ----------
+   v5 had a "Start shopping" step, a weekly/quick choice and two different checkout
+   buttons (one skipped the unticked warning). Now: tick things as they go in the
+   basket. The first tick shows a progress card with one "Done shopping" button. */
+function toggleCheck(it,rowNode){
+  if(rowNode&&rowNode.classList.contains('removing')) return;   // ignore a double-tap mid-animation
+  it=live(it);
+  if(it.checked){ it.checked=false; it.checkedAt=0; save(); renderList(); return; }
+  it.checked=true; it.checkedAt=Date.now();
+  const finish=()=>{ save(); renderList(); startPolling();
+    toast(tr('In basket: ','かごへ：')+it.name, tr('Undo','戻す'), ()=>{ const t=S.list.find(x=>x.id===it.id); if(t){ t.checked=false; t.checkedAt=0; save(); renderList(); } }); };
+  if(rowNode){ const c=rowNode.querySelector('.check'); if(c){ c.classList.add('done'); c.textContent='✓'; } rowNode.classList.add('removing'); setTimeout(finish,300); }
+  else finish();
+}
+function shopping(){ return S.list.some(i=>i.checked); }
+
 function rowEl(it){
-  const c=catObj(it.cat); const price=priceOf(it);
+  const c=catObj(it.cat);
   const row=document.createElement('div'); row.className='row'+(it.checked?' done':'');
   const stripe=document.createElement('div'); stripe.className='stripe'; stripe.style.background=c.color; row.appendChild(stripe);
   const chk=document.createElement('div'); chk.className='check'+(it.checked?' done':''); chk.textContent=it.checked?'✓':'';
+  chk.setAttribute('role','checkbox'); chk.setAttribute('aria-checked',it.checked?'true':'false');
   chk.onclick=()=>toggleCheck(it,row);
   const name=document.createElement('div'); name.className='name';
-  const who=(it.addedBy&&ROLE&&it.addedBy!==ROLE)?`<small>${S.settings.lang==='ja'?'追加：':'added by '}${esc(it.addedBy)}</small>`:'';
-  name.innerHTML=esc(it.name)+who; name.onclick=()=>openItemMenu(it);
+  const ft=forText(it);
+  const who=(it.addedBy&&ROLE&&it.addedBy!==ROLE)?tr(`added by ${it.addedBy}`,`追加：${it.addedBy}`):'';
+  const sub=[ft,who].filter(Boolean).join(' — ');
+  name.innerHTML=esc(it.name)+(sub?`<span class="for">${esc(sub)}</span>`:'');
+  name.onclick=()=>openItemMenu(it);
   const qty=document.createElement('button'); qty.className='qtybtn';
-  qty.innerHTML=`${it.qty} <small>${esc(unitLabel(it.unit||'each',it.qty))}</small>`;
+  const ul=unitLabel(it.unit||'each',it.qty);
+  qty.innerHTML=`×${esc(String(it.qty))}${ul?` <small>${esc(ul)}</small>`:''}`;
   qty.onclick=()=>openQty(it);
-  const pr=document.createElement('button'); pr.className='price'+(price?'':' noprice');
-  pr.textContent=price?money(price):(S.settings.lang==='ja'?'値段':'price');
-  pr.onclick=()=>openPrice(it);
-  const del=document.createElement('button'); del.className='del'; del.textContent='×'; del.onclick=()=>delItem(it.id);
-  row.append(chk,name,qty,pr,del); return row;
+  const del=document.createElement('button'); del.className='del'; del.textContent='×'; del.setAttribute('aria-label',tr('Remove','削除'));
+  del.onclick=()=>delItem(it.id);
+  row.append(chk,name,qty,del); return row;
 }
+
+function quickItems(){
+  const on=new Set(S.list.filter(i=>!i.checked).map(i=>norm(i.name)));
+  return Object.entries(S.catalog).filter(([k,c])=>c&&c.name&&!on.has(k))
+    .sort((a,b)=>((b[1].fav?1e6:0)+(b[1].count||0))-((a[1].fav?1e6:0)+(a[1].count||0)) || (b[1].lastAdded||0)-(a[1].lastAdded||0))
+    .slice(0,14).map(([,c])=>c);
+}
+function renderQuick(){
+  const q=$('#quickChips'); q.innerHTML='';
+  const items=quickItems();
+  items.forEach(c=>{ const b=document.createElement('button'); b.className='chip'; b.textContent='+ '+c.name;
+    b.onclick=()=>{ addItem(c.name,1); renderList(); toast(tr('Added ','追加：')+c.name); }; q.appendChild(b); });
+  if(Object.keys(S.catalog).length>items.length){
+    const m=document.createElement('button'); m.className='chip more'; m.textContent=tr('All items…','すべて…'); m.onclick=openFreq; q.appendChild(m); }
+  q.classList.toggle('hidden',!q.children.length);
+}
+
 function renderList(){
+  renderLeftStrip(); renderRequests(); renderQuick();
   const body=$('#listBody'); body.innerHTML='';
-  $('#aisleSw').classList.toggle('on',!!S.settings.aisle);
-  // favourites (top frequently/starred)
-  const fc=$('#favChips'); fc.innerHTML='';
-  Object.values(S.catalog).filter(c=>c.fav).slice(0,8).forEach(f=>{
-    const b=document.createElement('button'); b.className='chip'; b.textContent=f.name;
-    b.onclick=()=>{addItem(f.name,1); renderList();}; fc.appendChild(b);});
-
-  const active=S.list.filter(it=>!it.checked);
-  const done=S.list.filter(it=>it.checked);
-
-  if(!active.length&&!done.length){
-    body.innerHTML=`<div class="empty"><span class="big">🛒</span>${S.settings.lang==='ja'?'リストは空です。上から追加してください。':'Your list is empty. Add something above.'}</div>`;
-  } else if(S.settings.aisle){
-    const order=(S.catOrder||[]).filter(id=>!catObj(id).hidden||S.list.some(it=>it.cat===id&&!it.checked));
-    order.forEach(cid=>{
-      const items=active.filter(it=>it.cat===cid); if(!items.length) return;
+  const active=S.list.filter(it=>!it.checked), done=S.list.filter(it=>it.checked);
+  // progress card while shopping
+  const sz=$('#shopZone'); sz.innerHTML='';
+  if(done.length){
+    const total=S.list.length, pct=Math.round(done.length/total*100);
+    const c=document.createElement('div'); c.className='card shopbar';
+    c.innerHTML=`<div class="top"><span>🛒 ${tr('Shopping','買い物中')}</span><span>${tr(`${done.length} of ${total} in basket`,`${total}個中 ${done.length}個 かごへ`)}</span></div>
+      <div class="prog"><b style="width:${pct}%"></b></div>
+      <button class="bigbtn" id="doneShopBtn">✓ ${tr('Done shopping','買い物おわり')}</button>`;
+    sz.appendChild(c); $('#doneShopBtn').onclick=openDoneShopping;
+  }
+  if(!active.length){
+    body.innerHTML=done.length
+      ?`<div class="empty"><span class="big">🎉</span>${tr('Everything is in the basket. Tap “Done shopping”.','全部かごに入りました。「買い物おわり」を押してください。')}</div>`
+      :`<div class="empty"><span class="big">🛒</span>${tr('Your list is empty. Type above or tap an item.','リストは空です。上に入力するか、品をタップ。')}</div>`;
+  } else {
+    // always grouped by aisle, in the order set in Settings
+    const order=(S.catOrder||[]).filter(id=>catObj(id).id===id);
+    const seen=new Set();
+    order.concat(['other']).forEach(cid=>{
+      if(seen.has(cid)) return; seen.add(cid);
+      const items=active.filter(it=>(catObj(it.cat).id)===cid); if(!items.length) return;
       const c=catObj(cid);
       const h=document.createElement('div'); h.className='catchip';
-      h.style.background=hexA(c.color,.14); h.style.color=c.color;
-      h.innerHTML=`<span class="em">${esc(c.em)}</span>${esc(catName(cid))} <span style="opacity:.7;font-weight:700;">·${items.length}</span>`;
+      h.innerHTML=`<span class="em">${esc(c.em)}</span>${esc(catName(cid))} <span class="n">${items.length}</span>`;
       body.appendChild(h);
       const card=document.createElement('div'); card.className='card';
       items.forEach(it=>card.appendChild(rowEl(it))); body.appendChild(card);
     });
-  } else {
-    const card=document.createElement('div'); card.className='card';
-    active.forEach(it=>card.appendChild(rowEl(it))); body.appendChild(card);
   }
-  // done (ticked, hidden by default)
   const dz=$('#doneZone'); dz.innerHTML='';
   if(done.length){
-    const d=document.createElement('details'); d.className='donefold';
-    d.innerHTML=`<summary>✓ ${S.settings.lang==='ja'?'チェック済み':'Ticked'} (${done.length}) ▾</summary>`;
+    const d=document.createElement('details'); d.className='fold';
+    d.innerHTML=`<summary>✓ ${tr('In basket','かごの中')} (${done.length}) ▾</summary>`;
     const card=document.createElement('div'); card.className='card';
-    done.forEach(it=>card.appendChild(rowEl(it))); d.appendChild(card);
-    const clr=document.createElement('button'); clr.className='bigbtn ghost'; clr.style.margin='10px 0';
-    clr.textContent=S.settings.lang==='ja'?'チェック済みを消す':'Clear ticked items';
-    clr.onclick=()=>{S.list=S.list.filter(x=>!x.checked); save(); renderList();};
-    d.appendChild(clr); dz.appendChild(d);
+    done.sort((a,b)=>(b.checkedAt||0)-(a.checkedAt||0)).forEach(it=>card.appendChild(rowEl(it))); d.appendChild(card);
+    dz.appendChild(d);
   }
-  renderSession(); renderWeekBudget(); renderRequests(); updTotal();
-}
-function updTotal(){
-  const sum=S.list.reduce((a,it)=>a+priceOf(it)*it.qty,0);
-  $('#totalAmt').textContent=money(sum);
-  $('#totalBar').classList.toggle('hidden',!S.list.length);
 }
 
-/* ---------- quantity / price / item editors ---------- */
+/* One button to finish. Unticked items simply stay on the list for next time. */
+function openDoneShopping(){
+  const done=S.list.filter(i=>i.checked), left=S.list.filter(i=>!i.checked);
+  openModal(`<div class="bigemoji">🏁</div>
+    <h2>${tr('Done shopping?','買い物おわり？')}</h2>
+    <p class="sub" style="margin:0 0 6px;">${tr(`${done.length} bought`,`${done.length}個 買った`)}${left.length?tr(` · ${left.length} stay on the list for next time`,` ・ ${left.length}個は次回用に残ります`):''}</p>
+    <button class="bigbtn" id="ds_receipt" style="margin-top:14px;"><span class="ic">🧾</span>${tr('Finish & add receipt','おわって、レシートを入れる')}</button>
+    <button class="bigbtn ghost" id="ds_plain" style="margin-top:10px;">${tr('Finish without receipt','レシートなしでおわる')}</button>
+    <button class="linkbtn" id="ds_cancel" style="margin-top:6px;">${tr('Keep shopping','買い物を続ける')}</button>`,()=>{
+    const finish=()=>{ done.forEach(it=>tomb(it.id)); S.list=S.list.filter(x=>!x.checked); save(); renderList(); startPolling(); };
+    $('#ds_receipt').onclick=()=>{ finish(); openReceipt(); };
+    $('#ds_plain').onclick=()=>{ finish(); closeModal(); toast(tr('Done. Add the receipt any time with the Receipt button.','完了。レシートは右上のボタンからいつでも入れられます。')); };
+    $('#ds_cancel').onclick=closeModal;
+  },true);
+}
+
+/* ---------- quantity / item editors ---------- */
 function openQty(it){
-  const uopts=UNITS.map(u=>`<option value="${u}" ${u===(it.unit||'each')?'selected':''}>${esc(S.settings.lang==='ja'?UNIT_JA[u]:u)}</option>`).join('');
+  const uopts=UNITS.map(u=>`<option value="${u}" ${u===(it.unit||'each')?'selected':''}>${esc(ja()?UNIT_JA[u]:u)}</option>`).join('');
   openModal(`<h2>${esc(it.name)}</h2>
-    <label>${S.settings.lang==='ja'?'数量':'Quantity'}</label>
+    <label>${tr('How many?','数量')}</label>
     <div style="display:flex;gap:10px;align-items:center;">
-      <button class="qtybtn" id="q_minus" style="font-size:22px;width:54px;justify-content:center;">−</button>
-      <input type="number" id="q_val" inputmode="decimal" value="${it.qty}" style="flex:1;text-align:center;font-size:22px;font-weight:800;">
-      <button class="qtybtn" id="q_plus" style="font-size:22px;width:54px;justify-content:center;">＋</button>
+      <button class="iconbtn" id="q_minus" style="width:60px;height:56px;font-size:26px;">−</button>
+      <input type="number" id="q_val" inputmode="decimal" value="${esc(String(it.qty))}" style="flex:1;text-align:center;font-size:26px;font-weight:800;height:56px;">
+      <button class="iconbtn" id="q_plus" style="width:60px;height:56px;font-size:26px;">＋</button>
     </div>
-    <label>${S.settings.lang==='ja'?'単位（パック・本など）':'Unit (pack, bottle, g…)'}</label>
-    <select id="q_unit" style="width:100%;height:48px;">${uopts}</select>
-    <button class="bigbtn" id="q_save" style="margin-top:16px;">${S.settings.lang==='ja'?'保存':'Save'}</button>`,()=>{
+    <label>${tr('Unit (optional)','単位（任意）')}</label>
+    <select id="q_unit" style="width:100%;height:50px;">${uopts}</select>
+    <button class="bigbtn" id="q_save" style="margin-top:18px;">${tr('Save','保存')}</button>`,()=>{
     const v=$('#q_val');
     $('#q_minus').onclick=()=>v.value=Math.max(1,(parseFloat(v.value)||1)-1);
     $('#q_plus').onclick=()=>v.value=(parseFloat(v.value)||0)+1;
-    $('#q_save').onclick=()=>{setQty(it,parseFloat(v.value)||1,$('#q_unit').value); closeModal();};
+    $('#q_save').onclick=()=>{ setQty(it,parseFloat(v.value)||1,$('#q_unit').value); closeModal(); };
   });
 }
-function openPrice(it){
-  openModal(`<h2>${esc(it.name)}</h2>
-    <label>${S.settings.lang==='ja'?'値段':'Price'} (${cur()})</label>
-    <input type="number" id="p_val" inputmode="decimal" value="${priceOf(it)||''}" placeholder="0" style="font-size:24px;font-weight:800;text-align:right;">
-    <p class="sub" style="margin:8px 2px;">${S.settings.lang==='ja'?'値段は保存され、次回から自動で出ます。':'Saved and pre-filled next time you buy it.'}</p>
-    <button class="bigbtn" id="p_save" style="margin-top:8px;">${S.settings.lang==='ja'?'保存':'Save'}</button>`,()=>{
-    const v=$('#p_val'); setTimeout(()=>v.focus(),60);
-    $('#p_save').onclick=()=>{setPrice(it,v.value); closeModal(); renderList();};
-    v.addEventListener('keydown',e=>{if(e.key==='Enter')$('#p_save').click();});
-  });
+function aisleOptions(sel){
+  return (S.catOrder||[]).map(id=>catObj(id)).filter((c,i,a)=>c&&!c.hidden&&a.indexOf(c)===i)
+    .map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.em)} ${esc(catName(c.id))}</option>`).join('');
+}
+/* Remember an aisle choice for this name (and fix any copies already on the list). */
+function setAisle(name,cat){
+  const n=norm(name); S.overrides[n]=cat;
+  const c=S.catalog[n]||(S.catalog[n]={name,cat,unit:guessUnit(name),fav:false,count:0}); c.cat=cat;
+  S.list.forEach(x=>{ if(norm(x.name)===n) x.cat=cat; });
 }
 function openItemMenu(it){
-  const n=norm(it.name); const fav=(S.catalog[n]&&S.catalog[n].fav);
-  const opts=(S.cats||DEFAULT_CATS).filter(c=>!c.hidden).map(c=>`<option value="${c.id}" ${c.id===it.cat?'selected':''}>${esc(c.em)} ${esc(catName(c.id))}</option>`).join('');
+  const n=norm(it.name); const fav=!!(S.catalog[n]&&S.catalog[n].fav);
   openModal(`<h2>${esc(it.name)}</h2>
-    <label>${S.settings.lang==='ja'?'売り場':'Aisle'}</label>
-    <select id="m_cat" style="width:100%;height:48px;">${opts}</select>
-    <p class="sub" style="margin:6px 2px;">${S.settings.lang==='ja'?'変えると、この品はいつもこの売り場になります。':'Remembered in that aisle from now on.'}</p>
-    <div class="set-row" style="padding:14px 0;"><span class="lbl">${S.settings.lang==='ja'?'よく買う物に追加':'Add to favourites'}</span><div class="sw ${fav?'on':''}" id="m_fav"><b></b></div></div>
-    <button class="bigbtn" id="m_save">${S.settings.lang==='ja'?'保存':'Save'}</button>`,()=>{
-    $('#m_fav').onclick=()=>$('#m_fav').classList.toggle('on');
-    $('#m_save').onclick=()=>{
-      const nc=$('#m_cat').value; it.cat=nc; S.overrides[n]=nc;
-      const c=S.catalog[n]||(S.catalog[n]={name:it.name,cat:nc,price:0,lastPrice:0,unit:it.unit,fav:false,count:0});
-      c.cat=nc; c.fav=$('#m_fav').classList.contains('on');
-      S.list.forEach(x=>{if(norm(x.name)===n)x.cat=nc;});
-      save(); closeModal(); renderList();
-    };
+    ${forText(it)?`<p class="sub" style="margin:-4px 2px 8px;">${tr('For: ','用：')}${esc(forText(it))}</p>`:''}
+    <label>${tr('Aisle','売り場')}</label>
+    <select id="m_cat" style="width:100%;height:50px;">${aisleOptions(it.cat)}</select>
+    <p class="sub" style="margin:6px 2px;">${tr('Remembered for next time.','次回からこの売り場になります。')}</p>
+    <div class="set-row" style="padding:14px 2px;"><span class="lbl">⭐ ${tr('Show first in quick add','クイック追加の先頭に')}</span><button class="chip ${fav?'on':''}" id="m_fav">${fav?tr('On','オン'):tr('Off','オフ')}</button></div>
+    <button class="bigbtn" id="m_save">${tr('Save','保存')}</button>`,()=>{
+    let f=fav; $('#m_fav').onclick=()=>{ f=!f; $('#m_fav').classList.toggle('on',f); $('#m_fav').textContent=f?tr('On','オン'):tr('Off','オフ'); };
+    $('#m_save').onclick=()=>{ setAisle(it.name,$('#m_cat').value); if(S.catalog[n]) S.catalog[n].fav=f; save(); closeModal(); renderList(); };
   });
 }
-
-/* ---------- frequently bought ---------- */
+/* Every saved item, tick several, add in one go. */
 function openFreq(){
-  const items=Object.values(S.catalog).sort((a,b)=>(b.count||0)-(a.count||0)).slice(0,40);
-  if(!items.length){ openModal(`<h2>${S.settings.lang==='ja'?'よく買う物':'Frequently bought'}</h2><p class="empty">${S.settings.lang==='ja'?'買い物をすると、ここによく買う物が出ます。':'As you shop, your regulars show up here to tick.'}</p>`); return; }
+  const items=Object.values(S.catalog).filter(c=>c&&c.name).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
   const onList=new Set(S.list.filter(i=>!i.checked).map(i=>norm(i.name)));
-  const rows=items.map(c=>`<label class="set-row" style="cursor:pointer;"><span class="lbl">${esc(c.name)} <span class="sub">${esc(catName(c.cat))}${c.count?' · ×'+c.count:''}</span></span>
-    <input type="checkbox" data-n="${esc(c.name)}" ${onList.has(norm(c.name))?'checked disabled':''} style="width:24px;height:24px;"></label>`).join('');
-  openModal(`<h2>${S.settings.lang==='ja'?'よく買う物':'Frequently bought'}</h2>
-    <p class="sub" style="margin:0 2px 8px;">${S.settings.lang==='ja'?'入れたい物にチェック。':'Tick what you want on the list.'}</p>
-    <div class="card">${rows}</div>
-    <button class="bigbtn" id="f_add" style="margin-top:14px;">${S.settings.lang==='ja'?'リストに追加':'Add ticked to list'}</button>`,()=>{
-    $('#f_add').onclick=()=>{ let n=0; $$('#modalRoot input[type=checkbox]:checked:not([disabled])').forEach(cb=>{addItem(cb.getAttribute('data-n'),1,true); n++;});
-      if(n){save(); renderList();} closeModal(); if(n) toast((S.settings.lang==='ja'?'追加：':'Added ')+n); };
+  openModal(`<h2>${tr('Add from your items','保存した品から追加')}</h2>
+    <input type="text" id="f_q" placeholder="${tr('Search…','検索…')}" style="width:100%;height:50px;margin-bottom:8px;">
+    <div class="card" id="f_list" style="padding:0 12px;"></div>
+    <button class="bigbtn" id="f_add" style="margin-top:14px;position:sticky;bottom:0;">${tr('Add ticked to list','チェックした物を追加')}</button>`,()=>{
+    const picked=new Set();
+    const draw=()=>{ const q=norm($('#f_q').value); const L=$('#f_list'); L.innerHTML='';
+      items.filter(c=>!q||norm(c.name).includes(q)).forEach(c=>{ const k=norm(c.name), on=onList.has(k);
+        const r=document.createElement('div'); r.className='pick';
+        r.innerHTML=`<div class="check ${picked.has(k)?'done':''}">${picked.has(k)?'✓':''}</div><div class="pn">${esc(c.name)}<small>${esc(catName(c.cat))}${on?tr(' · already on list',' ・リストにあり'):''}</small></div>`;
+        r.onclick=()=>{ picked.has(k)?picked.delete(k):picked.add(k); draw(); };
+        L.appendChild(r); });
+      $('#f_add').textContent=picked.size?tr(`Add ${picked.size} to list`,`${picked.size}個 追加`):tr('Add ticked to list','チェックした物を追加'); };
+    draw(); $('#f_q').oninput=draw;
+    $('#f_add').onclick=()=>{ picked.forEach(k=>{ const c=S.catalog[k]; if(c) addItem(c.name,1,{noSave:true}); });
+      if(picked.size){ save(); renderList(); toast(tr('Added ','追加：')+picked.size); } closeModal(); };
   });
-}
-
-/* ---------- SHOPPING SESSION ---------- */
-function renderSession(){
-  const z=$('#sessionZone'); z.innerHTML='';
-  if(S.session&&S.session.active){
-    $('#aisleToggleCard').classList.add('hidden');
-    const mi=monthInfo();
-    const spent=S.list.filter(i=>i.checked).reduce((a,it)=>a+priceOf(it)*it.qty,0);
-    const est=S.list.reduce((a,it)=>a+priceOf(it)*it.qty,0);
-    const b=document.createElement('div'); b.className='banner shop';
-    b.innerHTML=`<span style="font-size:24px;">🛒</span>
-      <div><div>${S.session.type==='quick'?(S.settings.lang==='ja'?'クイック買い物':'Quick shop'):(S.settings.lang==='ja'?'週まとめ買い':'Weekly shop')}</div>
-        <small style="opacity:.85;">${S.list.filter(i=>i.checked).length}/${S.list.length} ${S.settings.lang==='ja'?'個':'done'}${mi.budget?' · '+(S.settings.lang==='ja'?'今週予算 ':'wk budget ')+money(mi.weekBudget):''}</small></div>
-      <div class="amt"><b>${money(spent)}</b><small>${S.settings.lang==='ja'?'目安 ':'est '}${money(est)}</small></div>`;
-    z.appendChild(b);
-    const fin=document.createElement('button'); fin.className='bigbtn coral'; fin.style.margin='0 0 6px';
-    fin.innerHTML=`<span class="ic">🏁</span>${S.settings.lang==='ja'?'お会計へ進む':'Finish & checkout'}`;
-    fin.onclick=finishShop; z.appendChild(fin);
-  } else {
-    $('#aisleToggleCard').classList.remove('hidden');
-    const start=document.createElement('button'); start.className='bigbtn'; start.style.margin='2px 0 4px';
-    start.innerHTML=`<span class="ic">▶️</span>${S.settings.lang==='ja'?'買い物をはじめる':'Start shopping'}`;
-    start.onclick=startShopPrompt; z.appendChild(start);
-  }
-}
-/* This week's budget card on the List tab (hidden while a shop is in progress). */
-function renderWeekBudget(){
-  const z=$('#weekBudgetZone'); if(!z) return; z.innerHTML='';
-  if(S.session&&S.session.active) return;        // hide once shopping has started
-  const mi=monthInfo(); if(!mi.budget) return;   // nothing to show without a monthly budget
-  const ja=S.settings.lang==='ja';
-  const c=document.createElement('div'); c.className='card';
-  c.style.cssText='display:flex; align-items:center; justify-content:space-between; padding:14px 16px; margin-bottom:12px;';
-  c.innerHTML=`<div>
-      <div class="sub">${ja?'今週の予算':"This week's budget"}${mi.weekManual?` · <span style="color:var(--accent-d);font-weight:800;">${ja?'手動':'set by you'}</span>`:''}</div>
-      <div style="font-size:22px; font-weight:800;">${money(mi.weekBudget)}</div>
-    </div>
-    <button id="editWeekBudget" class="chip" style="height:44px;">✏️ ${ja?'編集':'Edit'}</button>`;
-  z.appendChild(c);
-  $('#editWeekBudget').onclick=editWeekBudgetPrompt;
-}
-function editWeekBudgetPrompt(){
-  const ja=S.settings.lang==='ja'; const mi=monthInfo();
-  openModal(`<h2>${ja?'今週の予算':"This week's budget"}</h2>
-    <p class="sub" style="margin:0 0 4px;">${ja?'自動のめやす ':'Auto suggestion '}${money(mi.autoWeek)}</p>
-    <label>${ja?'今週いくらにしますか？':'Set this week to'} (${cur()})</label>
-    <input type="number" id="wb_val" inputmode="numeric" value="${mi.weekManual?mi.weekBudget:''}" placeholder="${mi.autoWeek}">
-    <button class="bigbtn" id="wb_save" style="margin-top:14px;">${ja?'保存':'Save'}</button>
-    <button class="bigbtn ghost" id="wb_reset" style="margin-top:8px;">${ja?'自動に戻す':'Reset to auto'}</button>`,()=>{
-    $('#wb_save').onclick=()=>{
-      const v=Math.max(0,Math.round(parseFloat($('#wb_val').value)||0));
-      S.settings.weekBudget = v>0 ? {week:weekKey(),amount:v} : null;
-      save(); closeModal(); renderList();
-      toast(v>0?(ja?'今週の予算を更新しました':'Weekly budget updated'):(ja?'自動に戻しました':'Back to auto'));
-    };
-    $('#wb_reset').onclick=()=>{ S.settings.weekBudget=null; save(); closeModal(); renderList(); toast(ja?'自動に戻しました':'Back to auto'); };
-  });
-}
-function startShopPrompt(){
-  // ask for missing details first
-  const needStore=!(S.settings.store||'').trim();
-  const needBudget=!S.settings.monthlyBudget;
-  openModal(`<h2>${S.settings.lang==='ja'?'買い物をはじめる':'Start shopping'}</h2>
-    ${needStore?`<label>${S.settings.lang==='ja'?'お店の名前':'Which store?'}</label><input type="text" id="s_store" value="${esc(S.settings.store||'')}" placeholder="${esc('ヤオコー新浦安店')}">`:''}
-    ${needBudget?`<label>${S.settings.lang==='ja'?'今月の予算 ':"This month's budget "}(${cur()})</label><input type="number" id="s_budget" inputmode="numeric" placeholder="0">`:''}
-    <label>${S.settings.lang==='ja'?'買い物の種類':'What kind of shop?'}</label>
-    <div style="display:flex;gap:10px;margin-top:4px;">
-      <button class="bigbtn" id="s_weekly" style="flex-direction:column;height:auto;padding:16px 8px;"><span style="font-size:26px;">🗓️</span>${S.settings.lang==='ja'?'週まとめ買い':'Weekly shop'}<small style="font-weight:600;opacity:.85;">${S.settings.lang==='ja'?'アイル順で表示':'sorted by aisle'}</small></button>
-      <button class="bigbtn ghost" id="s_quick" style="flex-direction:column;height:auto;padding:16px 8px;"><span style="font-size:26px;">⚡</span>${S.settings.lang==='ja'?'クイック買い物':'Quick shop'}<small style="font-weight:600;opacity:.7;">${S.settings.lang==='ja'?'並べ替えなし':'simple list'}</small></button>
-    </div>`,()=>{
-    const begin=(type)=>{
-      if(needStore&&$('#s_store')) S.settings.store=$('#s_store').value.trim();
-      if(needBudget&&$('#s_budget')) S.settings.monthlyBudget=Math.max(0,Math.round(parseFloat($('#s_budget').value)||0));
-      // Remember the toggle so a quick shop does not turn aisle order off permanently.
-      S.session={active:true,type,startedAt:Date.now(),prevAisle:S.settings.aisle};
-      S.settings.aisle=(type==='weekly');
-      save(); closeModal(); renderList(); startPolling();   // restart: faster tick during a shop
-      toast(type==='weekly'?(S.settings.lang==='ja'?'週まとめ買いを開始':'Weekly shop started'):(S.settings.lang==='ja'?'クイック買い物を開始':'Quick shop started'));
-    };
-    $('#s_weekly').onclick=()=>begin('weekly');
-    $('#s_quick').onclick=()=>begin('quick');
-  });
-}
-function confirmCheckout(){
-  const unticked=S.list.filter(it=>!it.checked);
-  if(!unticked.length){ finishShop(); return; }
-  renderCheckoutWarning();
-}
-function renderCheckoutWarning(){
-  const unticked=S.list.filter(it=>!it.checked);
-  if(!unticked.length){ finishShop(); return; }
-  const isJa=S.settings.lang==='ja';
-  openModal(`<h2>${isJa?'チェックされていない商品があります':'You still have unticked items'}</h2>
-    <p class="sub" style="margin:4px 0 12px;">${isJa?`${unticked.length}個がまだチェックされていません。ここでチェックするか、そのままお会計に進めます。`:`${unticked.length} item${unticked.length===1?'':'s'} not ticked off yet. Tick them here, or continue to checkout anyway.`}</p>
-    <div id="co_warn_list"></div>
-    <button class="bigbtn" id="co_continue" style="margin-top:12px;">${isJa?'そのままお会計に進む':'Continue to checkout anyway'}</button>
-    <button class="bigbtn ghost" id="co_cancel" style="margin-top:8px;">${isJa?'キャンセル':'Cancel'}</button>`,()=>{
-    const listZ=$('#co_warn_list'); const card=document.createElement('div'); card.className='card';
-    unticked.forEach(it=>{
-      const row=rowEl(it);
-      const chk=row.querySelector('.check');
-      chk.onclick=()=>{ toggleCheck(it,row); setTimeout(renderCheckoutWarning,350); };
-      card.appendChild(row);
-    });
-    listZ.appendChild(card);
-    $('#co_continue').onclick=()=>{ closeModal(); finishShop(); };
-    $('#co_cancel').onclick=closeModal;
-  });
-}
-function finishShop(){
-  const ja=S.settings.lang==='ja';
-  const ticked=S.list.filter(i=>i.checked);
-  const spent=ticked.reduce((a,it)=>a+priceOf(it)*it.qty,0);
-  // Only ever record what was actually ticked off. This used to fall back to the
-  // ESTIMATE when nothing was ticked - inventing spending - and because the filter
-  // below then removed nothing, the same phantom total could be logged over and over.
-  if(ticked.length) S.spend.push({at:Date.now(),total:spent,type:S.session?S.session.type:'weekly'});
-  // Put the aisle sort back the way it was before this shop started.
-  if(S.session&&typeof S.session.prevAisle==='boolean') S.settings.aisle=S.session.prevAisle;
-  S.session=null;
-  ticked.forEach(it=>tomb(it.id));
-  S.list=S.list.filter(x=>!x.checked);
-  save(); startPolling();
-  openModal(`<div class="checkout-emoji">🏁</div>
-    <h2>${ja?'お会計へどうぞ！':'Head to checkout!'}</h2>
-    ${ticked.length?`<div class="sub" style="margin-bottom:4px;">${ja?'かごの合計':'Your basket'}</div>
-    <div style="font-size:40px;font-weight:800;">${money(spent)}</div>
-    <p class="sub" style="margin:14px 0;">${ja?`${ticked.length}点を記録しました。`:`${ticked.length} item${ticked.length===1?'':'s'} recorded.`}</p>`
-    :`<p class="sub" style="margin:14px 0;">${ja?'チェックした商品がないので、支出は記録していません。':'Nothing was ticked off, so no spending was recorded.'}</p>`}
-    <button class="bigbtn" id="co_done">${ja?'完了':'Done'}</button>`,()=>{
-    $('#co_done').onclick=()=>{closeModal(); renderList(); switchTab('list');};
-  },true);
 }
 
 /* ---------- requests ("Can you get this?") ---------- */
@@ -1037,322 +916,550 @@ function shrinkImage(file){
     r.readAsDataURL(file); });
 }
 
-/* ---------- BUDGET ---------- */
-// Key for "this week" = the Monday of the current week (ISO date string). Used to
-// tag a manual weekly-budget override so it auto-expires next week.
-function weekKey(dt){ const d=dt?new Date(dt):new Date(); d.setHours(0,0,0,0); const day=(d.getDay()+6)%7; d.setDate(d.getDate()-day); const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4); return z.toISOString().slice(0,10); }
-function monthInfo(){
-  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
-  const spentMonth=(S.spend||[]).filter(s=>{const d=new Date(s.at);return d.getFullYear()===y&&d.getMonth()===m;}).reduce((a,s)=>a+s.total,0);
-  const dim=new Date(y,m+1,0).getDate(); const daysLeft=dim-now.getDate()+1; const weeksLeft=Math.max(1,Math.ceil(daysLeft/7));
-  const budget=S.settings.monthlyBudget||0; const remaining=budget-spentMonth;
-  // Auto figure: what's left this month spread evenly over the weeks left.
-  const autoWeek=budget?Math.max(0,Math.round(remaining/weeksLeft)):0;
-  // Manual override applies only to the current week; next week it's ignored and we revert to autoWeek.
-  const ov=S.settings.weekBudget;
-  const weekManual=!!(budget&&ov&&ov.week===weekKey()&&isFinite(ov.amount));
-  const weekBudget=weekManual?Math.max(0,Math.round(ov.amount)):autoWeek;
-  const weekAgo=Date.now()-7*864e5; const lastWeek=(S.spend||[]).filter(s=>s.at>=weekAgo).reduce((a,s)=>a+s.total,0);
-  return {budget,spentMonth,remaining,weekBudget,autoWeek,weekManual,weeksLeft,lastWeek};
-}
-function renderBudget(){
-  const z=$('#budgetZone'); z.innerHTML=''; const mi=monthInfo();
-  if(!mi.budget){
-    const c=document.createElement('div'); c.className='card'; c.style.padding='16px';
-    c.innerHTML=`<div style="font-weight:700;">${S.settings.lang==='ja'?'予算を設定しましょう':'Set a monthly budget'}</div><p class="sub" style="margin:6px 0 0;">${S.settings.lang==='ja'?'設定すると今週・今月の予算がここに出ます。':'Add one in Settings to see your weekly & monthly budget here.'}</p>`;
-    z.appendChild(c); return;
-  }
-  const pctM=Math.min(100,Math.round(mi.spentMonth/mi.budget*100)); const overM=mi.spentMonth>mi.budget;
-  const g=document.createElement('div'); g.innerHTML=`
-    <div class="metric">
-      <div class="m"><div class="lbl">${S.settings.lang==='ja'?'今週の予算':"This week's budget"}</div><div class="v">${money(mi.weekBudget)}</div><div class="sub">${S.settings.lang==='ja'?'先週は ':'last week '}${money(mi.lastWeek)}</div></div>
-      <div class="m"><div class="lbl">${S.settings.lang==='ja'?'今月の残り':'Left this month'}</div><div class="v ${mi.remaining<0?'over':''}">${money(mi.remaining)}</div><div class="sub">${S.settings.lang==='ja'?'予算 ':'of '}${money(mi.budget)}</div></div>
-    </div>
-    <div class="card" style="padding:14px;margin-top:10px;">
-      <div style="display:flex;justify-content:space-between;font-weight:700;"><span>${S.settings.lang==='ja'?'今月の支出':"This month's spend"}</span><span class="${overM?'':''}" style="${overM?'color:var(--coral)':''}">${money(mi.spentMonth)} / ${money(mi.budget)}</span></div>
-      <div class="bar"><b class="${overM?'over':''}" style="width:${pctM}%"></b></div>
-      ${(S.spend&&S.spend.length)?`<button id="clearSpend" style="margin-top:11px;background:none;border:0;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:2px 0;">${S.settings.lang==='ja'?'支出履歴を消す':'Clear spend history'}</button>`:''}
-    </div>`;
-  z.appendChild(g);
-  const cs=$('#clearSpend'); if(cs) cs.onclick=()=>{ if(confirm(S.settings.lang==='ja'?'これまでの支出履歴をすべて消しますか？（予算はそのまま）':'Clear all recorded spend? (Your budget stays.)')){ S.spend=[]; save(); renderBudget(); renderList(); } };
-}
-
-/* ---------- PLAN ---------- */
-/* Monday-first, matching weekKey() and the Schedule tab. This used to start from
-   *today* and roll forward 7 days, which disagreed with the "THIS WEEK" heading. */
-function weekDates(){ const mon=mondayOfThisWeek(); const out=[]; for(let i=0;i<7;i++){const x=new Date(mon); x.setDate(mon.getDate()+i); out.push(x);} return out; }
-const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10);};
-function dayName(d){ return S.settings.lang==='ja'?('日月火水木金土'[d.getDay()]+'曜'):['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()]; }
-function renderPlan(){
-  renderBudget();
-  const body=$('#weekBody'); body.innerHTML=''; const today=iso(new Date());
-  weekDates().forEach(d=>{
-    const key=iso(d); const entries=S.plan[key]||[];
-    const card=document.createElement('div'); card.className='card day'+(key===today?' today':'');
-    const head=document.createElement('div'); head.className='dhead';
-    head.innerHTML=`<span class="dname">${esc(dayName(d))}${key===today?(S.settings.lang==='ja'?' ・今日':' · today'):''}</span><span class="ddate">${d.getMonth()+1}/${d.getDate()}</span>`;
-    card.appendChild(head);
-    entries.forEach((e,idx)=>{
-      const r=document.createElement('div'); r.className='planitem';
-      r.innerHTML=`<span class="pi">${e.type==='meal'?'🍽️':'🛒'}</span><span class="pname">${esc(e.name)}</span><span class="pkind">${e.type==='meal'?(S.settings.lang==='ja'?'献立':'meal'):''}</span>`;
-      const x=document.createElement('button'); x.className='del'; x.textContent='×';
-      x.onclick=()=>{S.plan[key].splice(idx,1); if(!S.plan[key].length)delete S.plan[key]; save(); renderPlan();};
-      r.appendChild(x); card.appendChild(r);
-    });
-    const add=document.createElement('div'); add.className='addmini';
-    add.innerHTML=`<button>＋ ${S.settings.lang==='ja'?'献立・品を追加':'Add meal or item'}</button>`;
-    add.firstChild.onclick=()=>openPlanAdd(key); card.appendChild(add);
-    body.appendChild(card);
-  });
-}
-function openPlanAdd(key){
-  const meals=Object.values(S.meals);
-  const mealOpts=meals.length?meals.map(m=>`<button class="chip" data-meal="${m.id}">${esc(m.name)}</button>`).join(''):`<span class="sub">${S.settings.lang==='ja'?'まだ献立がありません':'No saved meals yet'}</span>`;
-  openModal(`<h2>${S.settings.lang==='ja'?'追加':'Add to this day'}</h2>
-    <label>${S.settings.lang==='ja'?'保存した献立から':'From your saved meals'}</label><div class="chips" id="p_meals">${mealOpts}</div>
-    <label>${S.settings.lang==='ja'?'または自由に入力':'Or type anything'}</label>
-    <div class="ingedit"><input class="n" id="p_free" type="text" placeholder="${S.settings.lang==='ja'?'例：カレー':'e.g. Curry'}"><button class="bigbtn" style="width:auto;height:48px;padding:0 18px;" id="p_add">${S.settings.lang==='ja'?'追加':'Add'}</button></div>`,()=>{
-    $$('#p_meals [data-meal]').forEach(b=>b.onclick=()=>{const m=S.meals[b.getAttribute('data-meal')];(S.plan[key]=S.plan[key]||[]).push({type:'meal',name:m.name,mealId:m.id,qty:1}); save(); closeModal(); renderPlan();});
-    const addFree=()=>{const v=$('#p_free').value.trim(); if(!v)return;(S.plan[key]=S.plan[key]||[]).push({type:'item',name:v,qty:1}); save(); closeModal(); renderPlan();};
-    $('#p_add').onclick=addFree; $('#p_free').addEventListener('keydown',e=>{if(e.key==='Enter')addFree();});
-  });
-}
-function buildListFromPlan(){
-  const merged={};
-  // This week only. It used to walk Object.values(S.plan) - every day ever planned -
-  // so meals from months ago came back onto the list.
-  weekDates().map(iso).forEach(k=>{
-    (S.plan[k]||[]).forEach(e=>{
-      if(!e) return;
-      if(e.type==='meal'){const m=S.meals[e.mealId]; if(!m)return; (m.ings||[]).forEach(ing=>{const kk=norm(ing.name); if(!merged[kk])merged[kk]={name:ing.name,qty:0}; merged[kk].qty+=(ing.qty||1);});}
-      else{const kk=norm(e.name); if(!merged[kk])merged[kk]={name:e.name,qty:0}; merged[kk].qty+=(e.qty||1);}
-    });
-  });
-  const keys=Object.keys(merged); if(!keys.length){toast(S.settings.lang==='ja'?'今週の献立がありません':'Nothing planned for this week');return;}
-  keys.forEach(k=>addItem(merged[k].name,merged[k].qty,true)); save();
-  toast((S.settings.lang==='ja'?'追加：':'Added ')+keys.length); switchTab('list');
-}
-
-/* ---------- SCHEDULE ---------- */
-// Status tags a day can carry (multi-select — a day can be e.g. School + Work).
-const STATUS_OPTS=['School','Study at home','Work'];
-const SCHED_FULLNAME={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
-// Editing is restricted to whoever is registered as 'secondary' (Noah). Mum's device (primary,
-// or unknown/first-run) always gets the read-only view — safer default than assuming edit rights.
 function memberRole(name){ const m=(S.settings.members||[]).find(x=>x&&x.name===name); return m?m.role:''; }
 function isPrimaryDevice(){ return memberRole(ROLE)==='primary'; }
-function canEditSchedule(){ return memberRole(ROLE)==='secondary'; }
-// Resolve the effective day entry: this week's override if present, else the template.
-function scheduleDayFor(wk,d){
-  const wobj=S.schedule.weeks[wk]; if(wobj&&wobj[d]) return {entry:wobj[d],isOverride:true};
-  return {entry:S.schedule.template[d],isOverride:false};
-}
-// weekDates() (used by the Plan tab) starts from *today*, not Monday — build a proper Mon-first array for this ISO week.
-function mondayOfThisWeek(){ const d=new Date(); d.setHours(0,0,0,0); const day=(d.getDay()+6)%7; d.setDate(d.getDate()-day); return d; }
-function scheduleWeekDays(){ const mon=mondayOfThisWeek(); const out=[]; for(let i=0;i<7;i++){const x=new Date(mon); x.setDate(mon.getDate()+i); out.push(x);} return out; }
 
-function renderSchedule(){
-  const editable=canEditSchedule();
-  const wk=weekKey();
-  const todayIso=iso(new Date());
+/* ---------- MEALS + PLAN ----------
+   Mum plans "karaage and Bolognese sometime next week" - she never picks a day,
+   because it depends on the bento schedule. So a plan is just a list of meals
+   (S.planned), and a meal goes onto the shopping list in one step, after she
+   unticks anything she already has (consommé is not bought every week). The
+   unticks are remembered per meal, so next time the same things start unticked. */
+function mealIngText(m){ return (m.ings||[]).map(i=>i.qty>1?`${i.name} ×${i.qty}`:i.name).join(', '); }
 
-  // Weekly template
-  const tbody=$('#schedTemplateBody'); tbody.innerHTML='';
-  SCHED_DAYS.forEach(d=>{
-    const entry=S.schedule.template[d];
-    tbody.appendChild(scheduleCard({dayLabel:SCHED_FULLNAME[d],dateLabel:'',entry,isToday:false,isOverride:false,
-      editable,onEdit:editable?()=>openScheduleEdit({mode:'template',day:d}):null}));
-  });
-
-  // This week (template + overrides), today highlighted
-  const wbody=$('#schedWeekBody'); wbody.innerHTML='';
-  $('#schedWeekHint').textContent=editable?'Tap a day to override it for this week only. Template days repeat automatically.':'Any day can differ from the usual pattern — check here for this week.';
-  scheduleWeekDays().forEach(dt=>{
-    const dKey=SCHED_DAYS[(dt.getDay()+6)%7];
-    const {entry,isOverride}=scheduleDayFor(wk,dKey);
-    const isToday=iso(dt)===todayIso;
-    wbody.appendChild(scheduleCard({dayLabel:SCHED_FULLNAME[dKey],dateLabel:(dt.getMonth()+1)+'/'+dt.getDate(),entry,isToday,isOverride,
-      editable,onEdit:editable?()=>openScheduleEdit({mode:'week',day:dKey,week:wk}):null,
-      onClearOverride:(editable&&isOverride)?()=>{ delete S.schedule.weeks[wk][dKey]; if(!Object.keys(S.schedule.weeks[wk]).length) delete S.schedule.weeks[wk]; save(); renderSchedule(); }:null}));
-  });
-}
-
-function scheduleCard({dayLabel,dateLabel,entry,isToday,isOverride,editable,onEdit,onClearOverride}){
-  const card=document.createElement('div'); card.className='card day'+(isToday?' today':'');
-  const head=document.createElement('div'); head.className='dhead';
-  head.innerHTML=`<span class="dname">${esc(dayLabel)}${isToday?' · today':''}${isOverride?'<span class="schedoverride">CHANGED</span>':''}</span><span class="ddate">${esc(dateLabel)}</span>`;
-  card.appendChild(head);
-
-  const body=document.createElement('div'); body.className='schedbody';
-  const tagsHtml=STATUS_OPTS.map(s=>`<span class="stag${(entry.status||[]).includes(s)?' on':''}">${esc(s)}</span>`).join('');
-  body.innerHTML=`
-    <div class="schedrow"><span class="schedlbl">STATUS</span><span class="statustags">${(entry.status&&entry.status.length)?tagsHtml:'<span class="stag">—</span>'}</span></div>
-    <div class="schedrow"><span class="schedlbl">BENTO</span><span class="bentopill ${entry.bento?'yes':'no'}">${entry.bento?'Needs bento':'No bento'}</span></div>
-    <div class="schedrow"><span class="schedlbl">HOME BY</span><span class="hometime${entry.homeTime?'':' unset'}">${entry.homeTime?esc(entry.homeTime):'Not set'}</span></div>`;
-  card.appendChild(body);
-
-  if(editable){
-    const add=document.createElement('div'); add.className='addmini';
-    add.innerHTML=`<button>✎ Edit this day</button>`;
-    add.firstChild.onclick=onEdit; card.appendChild(add);
-    if(onClearOverride){
-      const clr=document.createElement('div'); clr.className='addmini'; clr.style.borderTop='0'; clr.style.paddingTop='0';
-      clr.innerHTML=`<button style="color:var(--coral);">Reset to usual template</button>`;
-      clr.firstChild.onclick=onClearOverride; card.appendChild(clr);
-    }
-  }
-  return card;
-}
-
-function openScheduleEdit({mode,day,week}){
-  const source=mode==='template'?S.schedule.template[day]:(scheduleDayFor(week,day).entry);
-  // Work on a fresh copy so Cancel doesn't mutate state.
-  const draft={status:[...(source.status||[])],bento:!!source.bento,homeTime:source.homeTime||''};
-  const title=mode==='template'?`Usual pattern: ${SCHED_FULLNAME[day]}`:`This ${SCHED_FULLNAME[day]} (${week==='Mon'?'':''}override)`;
-  openModal(`<h2>${esc(title)}</h2>
-    <label>Status (tap all that apply)</label>
-    <div class="statustags" id="sc_status" style="margin-bottom:14px;">${STATUS_OPTS.map(s=>`<span class="stag pick${draft.status.includes(s)?' on':''}" data-s="${esc(s)}">${esc(s)}</span>`).join('')}</div>
-    <label>Bento needed?</label>
-    <div class="toggle-row" style="margin-bottom:14px;"><div></div><div class="sw${draft.bento?' on':''}" id="sc_bento" role="switch" tabindex="0"><b></b></div></div>
-    <label>Home by (leave blank if unknown)</label>
-    <input type="time" id="sc_home" value="${esc(draft.homeTime)}" style="margin-bottom:16px;">
-    <button class="bigbtn" id="sc_save">Save</button>
-    ${mode==='week'?'<button class="bigbtn ghost" id="sc_reset" style="margin-top:8px;">Reset to usual template</button>':''}`,()=>{
-    $$('#sc_status .stag').forEach(t=>t.onclick=()=>{
-      const s=t.getAttribute('data-s'); const i=draft.status.indexOf(s);
-      if(i>=0) draft.status.splice(i,1); else draft.status.push(s);
-      t.classList.toggle('on');
-    });
-    const swEl=$('#sc_bento');
-    const paintSw=()=>swEl.classList.toggle('on',draft.bento);
-    paintSw();
-    swEl.onclick=()=>{draft.bento=!draft.bento; paintSw();};
-    swEl.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); swEl.click();}});
-    $('#sc_save').onclick=()=>{
-      draft.homeTime=$('#sc_home').value||'';
-      if(mode==='template'){ S.schedule.template[day]={status:draft.status,bento:draft.bento,homeTime:draft.homeTime}; }
-      else { S.schedule.weeks[week]=S.schedule.weeks[week]||{}; S.schedule.weeks[week][day]={status:draft.status,bento:draft.bento,homeTime:draft.homeTime}; }
-      save(); closeModal(); renderSchedule(); toast('Saved');
+function openIngPicker(m,opts={}){
+  const skip=m.skip||{};
+  const onList=new Set(S.list.filter(i=>!i.checked).map(i=>norm(i.name)));
+  const rows=(m.ings||[]).map(i=>({name:i.name,qty:i.qty||1,on:!skip[norm(i.name)]}));
+  if(!rows.length){ toast(tr('This meal has no ingredients yet - tap ✎ to add some','材料がありません。✎から追加してください')); openMealEdit(m.id); return; }
+  openModal(`<h2>${esc(m.name)}</h2>
+    <p class="sub" style="margin:-4px 2px 10px;">${tr('Untick anything you already have.','家にある物はチェックを外してください。')}</p>
+    <div class="card" id="ip_list" style="padding:0 12px;"></div>
+    <button class="bigbtn" id="ip_add" style="margin-top:14px;"></button>
+    ${opts.fromPlan?'':`<button class="linkbtn" id="ip_planonly" style="margin-top:6px;">${tr('Just plan it - add to the list later','献立に入れるだけ（あとでリストへ）')}</button>`}`,()=>{
+    const draw=()=>{ const L=$('#ip_list'); L.innerHTML='';
+      rows.forEach(r=>{ const el=document.createElement('div'); el.className='pick';
+        const al=onList.has(norm(r.name));
+        el.innerHTML=`<div class="check ${r.on?'done':''}">${r.on?'✓':''}</div><div class="pn">${esc(r.name)}${r.qty>1?' ×'+r.qty:''}<small>${esc(catName(categorize(r.name)))}${al?tr(' · already on list (will add more)',' ・リストにあり（追加されます）'):''}</small></div>`;
+        el.onclick=()=>{ r.on=!r.on; draw(); }; L.appendChild(el); });
+      const n=rows.filter(r=>r.on).length;
+      $('#ip_add').innerHTML=`<span class="ic">🛒</span>`+(n?tr(`Add ${n} to the list`,`${n}個をリストに追加`):tr('Nothing to add - just plan it','追加なし（献立だけ）'));
     };
-    const rb=$('#sc_reset'); if(rb) rb.onclick=()=>{
-      if(S.schedule.weeks[week]) delete S.schedule.weeks[week][day];
-      if(S.schedule.weeks[week]&&!Object.keys(S.schedule.weeks[week]).length) delete S.schedule.weeks[week];
-      save(); closeModal(); renderSchedule(); toast('Reset');
+    draw();
+    const remember=()=>{ const sk={}; rows.forEach(r=>{ if(!r.on) sk[norm(r.name)]=true; });
+      if(S.meals[m.id]) S.meals[m.id].skip=sk; };
+    $('#ip_add').onclick=()=>{
+      remember();
+      rows.filter(r=>r.on).forEach(r=>addItem(r.name,r.qty,{forMeal:m.name,noSave:true}));
+      const p=planEntry(m,opts.planId); if(rows.some(r=>r.on)) p.listedAt=Date.now();
+      save(); closeModal();
+      toast(rows.some(r=>r.on)?tr('Added to your list','リストに追加しました'):tr('Planned','献立に入れました'));
+      rerenderActive();
     };
-  },true);
+    const po=$('#ip_planonly'); if(po) po.onclick=()=>{ remember(); planEntry(m); save(); closeModal(); toast(tr('Planned','献立に入れました')); rerenderActive(); };
+  });
+}
+/* Find this meal's entry in the plan (or the given one), creating it if needed. */
+function planEntry(m,planId){
+  S.planned=S.planned||[];
+  let p=planId?S.planned.find(x=>x.id===planId):S.planned.find(x=>x.mealId===m.id&&!x.listedAt);
+  if(!p){ p={id:uid(),mealId:m.id,name:m.name,at:Date.now(),listedAt:0}; S.planned.push(p); }
+  return p;
 }
 
-/* ---------- MEALS ---------- */
+function renderPlan(){
+  $('#planHint').textContent=tr('Meals you plan to cook soon - no need to pick a day. Add one and its ingredients go on the list.',
+    '近いうちに作る料理。曜日は決めなくてOK。追加すると材料がリストに入ります。');
+  const body=$('#planBody'); body.innerHTML='';
+  const ps=(S.planned||[]).slice().sort((a,b)=>(a.at||0)-(b.at||0));
+  if(!ps.length){ body.innerHTML=`<div class="empty"><span class="big">📅</span>${tr('Nothing planned yet.','まだ献立がありません。')}</div>`; return; }
+  ps.forEach(p=>{
+    const m=S.meals[p.mealId];
+    const card=document.createElement('div'); card.className='card meal';
+    card.innerHTML=`<div class="mtop"><span class="mname">${esc(m?m.name:p.name)}</span><button class="iconbtn" data-rm title="remove">✕</button></div>
+      ${m?`<div class="ings">${esc(mealIngText(m))}</div>`:`<div class="ings">${tr('This saved meal was deleted.','この料理は削除されました。')}</div>`}
+      ${p.listedAt?`<div class="status">✓ ${tr('Ingredients on the list','材料はリストに入っています')}</div>
+        <div><button class="linkbtn" data-again>${tr('Add ingredients again','もう一度材料を追加')}</button></div>`
+        :(m?`<button class="bigbtn" data-add style="margin-top:12px;"><span class="ic">🛒</span>${tr('Add ingredients to list','材料をリストに追加')}</button>`:'')}`;
+    body.appendChild(card);
+    card.querySelector('[data-rm]').onclick=()=>{ tomb(p.id); S.planned=S.planned.filter(x=>x.id!==p.id); save(); renderPlan();
+      toast(tr('Removed ','削除：')+(m?m.name:p.name),tr('Undo','戻す'),()=>{ untomb(p.id); S.planned.push(p); save(); renderPlan(); }); };
+    const a=card.querySelector('[data-add]'); if(a) a.onclick=()=>openIngPicker(m,{fromPlan:true,planId:p.id});
+    const ag=card.querySelector('[data-again]'); if(ag) ag.onclick=()=>openIngPicker(m,{fromPlan:true,planId:p.id});
+  });
+}
+function openPlanAdd(){
+  const meals=Object.values(S.meals).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  openModal(`<h2>${tr('Plan a meal','献立を追加')}</h2>
+    ${meals.length?`<div class="chips">${meals.map(m=>`<button class="chip" data-meal="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`
+      :`<p class="sub">${tr('No saved meals yet.','保存した料理がまだありません。')}</p>`}
+    <button class="bigbtn ghost" id="pa_new" style="margin-top:16px;">＋ ${tr('Save a new meal','新しい料理を保存')}</button>`,()=>{
+    $$('#modalRoot [data-meal]').forEach(b=>b.onclick=()=>openIngPicker(S.meals[b.getAttribute('data-meal')],{fromPlan:true}));
+    $('#pa_new').onclick=()=>openMealEdit(null,{then:'plan'});
+  });
+}
+
 function renderMeals(){
-  const body=$('#mealsBody'); body.innerHTML=''; const meals=Object.values(S.meals);
-  if(!meals.length){ body.innerHTML=`<div class="empty"><span class="big">🍳</span>${S.settings.lang==='ja'?'よく作る料理を保存すると、献立に入れたとき材料が自動で出ます。':'Save meals you cook often. Plan one and its ingredients fill the list automatically.'}</div>`; return; }
+  const body=$('#mealsBody'); body.innerHTML=''; const meals=Object.values(S.meals).sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  if(!meals.length){ body.innerHTML=`<div class="empty"><span class="big">🍳</span>${tr('Save dishes you cook often with their ingredients. Then one tap puts them on the list.','よく作る料理を材料と一緒に保存すると、ワンタップでリストに入ります。')}</div>`; return; }
   meals.forEach(m=>{
     const card=document.createElement('div'); card.className='card meal';
-    const ings=m.ings.map(i=>`<li>${esc(i.name)}${i.qty>1?' ×'+i.qty:''}</li>`).join('');
-    card.innerHTML=`<div class="mtop"><span class="mname">${esc(m.name)}</span><button class="qtybtn" data-edit="${m.id}">✎</button></div>
-      <ul class="ings">${ings||'<li class="sub">no ingredients</li>'}</ul>
-      <button class="bigbtn ghost" style="margin-top:11px;" data-toplan="${m.id}">📅 ${S.settings.lang==='ja'?'献立に入れる':'Add to a day'}</button>`;
+    card.innerHTML=`<div class="mtop"><span class="mname">${esc(m.name)}</span><button class="iconbtn" data-edit aria-label="edit">✎</button></div>
+      <div class="ings">${esc(mealIngText(m))||tr('No ingredients yet','材料なし')}</div>
+      <button class="bigbtn" style="margin-top:12px;" data-add><span class="ic">🛒</span>${tr('Add to list','リストに追加')}</button>`;
     body.appendChild(card);
     card.querySelector('[data-edit]').onclick=()=>openMealEdit(m.id);
-    card.querySelector('[data-toplan]').onclick=()=>openDayPicker(m);
+    card.querySelector('[data-add]').onclick=()=>openIngPicker(m);
   });
 }
-function openDayPicker(m){
-  const days=weekDates().map(d=>`<button class="chip" data-d="${iso(d)}">${esc(dayName(d))} ${d.getMonth()+1}/${d.getDate()}</button>`).join('');
-  openModal(`<h2>${esc(m.name)} → ${S.settings.lang==='ja'?'どの日？':'which day?'}</h2><div class="chips">${days}</div>`,()=>{
-    $$('[data-d]').forEach(b=>b.onclick=()=>{const k=b.getAttribute('data-d');(S.plan[k]=S.plan[k]||[]).push({type:'meal',name:m.name,mealId:m.id,qty:1}); save(); closeModal(); toast(S.settings.lang==='ja'?'追加しました':'Added to plan');});
-  });
-}
-function openMealEdit(id){
-  const m=id?S.meals[id]:{id:uid(),name:'',ings:[{name:'',qty:1}]}; const isNew=!id;
-  const ingRows=ings=>ings.map(ing=>`<div class="ingedit"><input class="n" type="text" value="${esc(ing.name)}" placeholder="${S.settings.lang==='ja'?'材料':'ingredient'}"><input class="q" type="number" inputmode="numeric" min="1" value="${ing.qty||1}"><button class="x">×</button></div>`).join('');
-  let draft=JSON.parse(JSON.stringify(m.ings.length?m.ings:[{name:'',qty:1}]));
-  openModal(`<h2>${isNew?(S.settings.lang==='ja'?'新しい献立':'New meal'):(S.settings.lang==='ja'?'献立を編集':'Edit meal')}</h2>
-    <label>${S.settings.lang==='ja'?'献立の名前':'Meal name'}</label><input type="text" id="me_name" value="${esc(m.name)}" placeholder="${S.settings.lang==='ja'?'例：肉じゃが':'e.g. Curry rice'}">
-    <label>${S.settings.lang==='ja'?'材料':'Ingredients'}</label><div id="me_ings">${ingRows(draft)}</div>
-    <button class="bigbtn ghost" id="me_adding" style="margin-top:10px;">＋ ${S.settings.lang==='ja'?'材料を追加':'Add ingredient'}</button>
-    <div style="display:flex;gap:8px;margin-top:16px;">${isNew?'':`<button class="bigbtn ghost" style="color:var(--coral);" id="me_del">${S.settings.lang==='ja'?'削除':'Delete'}</button>`}<button class="bigbtn" id="me_save">${S.settings.lang==='ja'?'保存':'Save meal'}</button></div>`,()=>{
+function openMealEdit(id,opts={}){
+  const m=id?S.meals[id]:{id:uid(),name:'',ings:[]}; const isNew=!id;
+  const draft=(m.ings&&m.ings.length)?m.ings:[{name:'',qty:1},{name:'',qty:1},{name:'',qty:1}];
+  const ingRow=ing=>`<div class="ingedit"><input class="n" type="text" value="${esc(ing.name)}" placeholder="${tr('ingredient','材料')}"><input class="q" type="number" inputmode="numeric" min="1" value="${ing.qty||1}" aria-label="qty"><button class="x" aria-label="remove">×</button></div>`;
+  openModal(`<h2>${isNew?tr('New meal','新しい料理'):tr('Edit meal','料理を編集')}</h2>
+    <label>${tr('Meal name','料理の名前')}</label><input type="text" id="me_name" value="${esc(m.name)}" placeholder="${tr('e.g. Bolognese','例：ボロネーゼ')}">
+    <label>${tr('Ingredients (and how many)','材料（と数）')}</label><div id="me_ings">${draft.map(ingRow).join('')}</div>
+    <button class="bigbtn ghost" id="me_adding" style="margin-top:10px;">＋ ${tr('Add ingredient','材料を追加')}</button>
+    <p class="sub" style="margin:8px 2px 0;">${tr('Tip: you can paste a list like “onion, carrot, mince x2”.','ヒント：「玉ねぎ、人参、ひき肉 x2」のように貼り付けできます。')}</p>
+    <button class="bigbtn" id="me_save" style="margin-top:16px;">${tr('Save meal','保存')}</button>
+    ${isNew?'':`<button class="bigbtn danger" id="me_del" style="margin-top:10px;">${tr('Delete meal','この料理を削除')}</button>`}`,()=>{
     const wrap=$('#me_ings');
-    const bind=()=>$$('.ingedit',wrap).forEach(r=>r.querySelector('.x').onclick=()=>r.remove()); bind();
-    $('#me_adding').onclick=()=>{const div=document.createElement('div'); div.className='ingedit'; div.innerHTML=`<input class="n" type="text" placeholder="${S.settings.lang==='ja'?'材料':'ingredient'}"><input class="q" type="number" inputmode="numeric" min="1" value="1"><button class="x">×</button>`; div.querySelector('.x').onclick=()=>div.remove(); wrap.appendChild(div); div.querySelector('.n').focus();};
-    $('#me_save').onclick=()=>{const name=$('#me_name').value.trim(); if(!name){toast(S.settings.lang==='ja'?'名前を入れてください':'Enter a name');return;}
-      const ings=$$('.ingedit',wrap).map(r=>({name:r.querySelector('.n').value.trim(),qty:Math.max(1,parseInt(r.querySelector('.q').value)||1)})).filter(i=>i.name);
-      S.meals[m.id]={id:m.id,name,ings}; save(); closeModal(); renderMeals();};
-    if(!isNew) $('#me_del').onclick=()=>{if(confirm(S.settings.lang==='ja'?'削除しますか？':'Delete this meal?')){delete S.meals[m.id]; save(); closeModal(); renderMeals();}};
+    const bindRow=r=>{ r.querySelector('.x').onclick=()=>r.remove();
+      const n=r.querySelector('.n');
+      // pasting "a, b, c x2" into one box fans out into rows
+      n.addEventListener('change',()=>{ const parts=splitEntries(n.value); if(parts.length<2) return;
+        const first=parseEntry(parts[0]); n.value=first.name; r.querySelector('.q').value=first.qty;
+        parts.slice(1).reverse().forEach(p=>{ const e=parseEntry(p); const d=document.createElement('div'); d.innerHTML=ingRow(e); const nr=d.firstChild; r.after(nr); bindRow(nr); }); }); };
+    $$('.ingedit',wrap).forEach(bindRow);
+    $('#me_adding').onclick=()=>{ const d=document.createElement('div'); d.innerHTML=ingRow({name:'',qty:1}); const nr=d.firstChild; wrap.appendChild(nr); bindRow(nr); nr.querySelector('.n').focus(); };
+    $('#me_save').onclick=()=>{
+      const name=$('#me_name').value.trim(); if(!name){ toast(tr('Enter a name','名前を入れてください')); return; }
+      const ings=[];
+      $$('.ingedit',wrap).forEach(r=>{ const raw=r.querySelector('.n').value.trim(); if(!raw) return;
+        splitEntries(raw).forEach((p,i)=>{ const e=parseEntry(p); const q=(i===0&&e.qty===1)?Math.max(1,parseInt(r.querySelector('.q').value)||1):e.qty; ings.push({name:e.name,qty:q}); }); });
+      const prevName=m.name;
+      S.meals[m.id]={id:m.id,name,ings,skip:m.skip||{}}; untomb('meal:'+m.id);
+      if(prevName&&prevName!==name) (S.planned||[]).forEach(p=>{ if(p.mealId===m.id) p.name=name; });
+      save(); closeModal(); rerenderActive();
+      if(opts.then==='plan') setTimeout(()=>openIngPicker(S.meals[m.id],{fromPlan:true}),250);
+    };
+    if(!isNew) $('#me_del').onclick=()=>{ if(confirm(tr('Delete this meal?','この料理を削除しますか？'))){ tomb('meal:'+m.id); delete S.meals[m.id]; save(); closeModal(); rerenderActive(); } };
   });
+}
+
+/* ---------- BUDGET ----------
+   Spending comes ONLY from receipt totals (S.spend). v5 added up saved item prices,
+   which were often missing or out of date, so "left this month" drifted from reality.
+
+   The weekly amount: weeks run Monday-Sunday, cut at the month boundary. On the
+   first day of each week-part, the money left in the month is shared out by days:
+       allowance = (budget - spent before this week) x days in this week-part / days left in month
+   It is then FIXED for the week - shopping during the week lowers "left this week",
+   never the allowance itself. (v5 recalculated the allowance after every shop while
+   still counting the current week as "to come", so the numbers went wrong after the
+   first shop.) Money not spent rolls into the remaining weeks automatically. */
+const DAY=864e5;
+function startOfDay(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
+function mondayOf(d){ const x=startOfDay(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+function spentBetween(a,b){ return (S.spend||[]).filter(s=>s&&s.at>=+a&&s.at<+b).reduce((t,s)=>t+(+s.total||0),0); }
+function budgetInfo(now){
+  now=now?new Date(now):new Date();
+  const budget=Math.max(0,+S.settings.monthlyBudget||0);
+  const ms=new Date(now.getFullYear(),now.getMonth(),1), me=new Date(now.getFullYear(),now.getMonth()+1,1);
+  const mon=mondayOf(now), nextMon=new Date(mon); nextMon.setDate(mon.getDate()+7);
+  const ws=mon<ms?ms:mon, we=nextMon>me?me:nextMon;
+  const days=(a,b)=>Math.round((b-a)/DAY);
+  const segDays=days(ws,we), leftDays=days(ws,me);
+  const spentBefore=spentBetween(ms,ws);
+  const allowance=budget?Math.max(0,Math.round((budget-spentBefore)*segDays/Math.max(1,leftDays))):0;
+  const spentWeek=spentBetween(ws,we), spentMonth=spentBetween(ms,me);
+  return {budget,allowance,spentWeek,leftWeek:allowance-spentWeek,spentMonth,leftMonth:budget-spentMonth,
+          weekStart:ws,weekEnd:new Date(+we-1),monthStart:ms,segDays};
+}
+/* A week cut short by the month boundary is labelled as such, so the last day of a
+   month does not read "this week: Mon 30 Nov – Mon 30 Nov". */
+function weekLeftLabel(bi){
+  if(bi.segDays>=7) return tr('left this week','今週の残り');
+  const endsMonth=bi.weekEnd.getMonth()!==new Date(+bi.weekEnd+DAY).getMonth();
+  return endsMonth?tr(`left until ${fmtDay(bi.weekEnd)}`,`${fmtDay(bi.weekEnd)}までの残り`):tr('left this week','今週の残り');
+}
+function weekRange(bi){
+  if(bi.segDays===1) return tr(`today only - last day of the month`,'今日のみ（月末）');
+  return `${fmtDay(bi.weekStart)} – ${fmtDay(bi.weekEnd)}`+(bi.segDays<7?tr(` (short week, ${bi.segDays} days)`,`（${bi.segDays}日間）`):'');
+}
+function fmtDay(d){ return new Date(d).toLocaleDateString(ja()?'ja-JP':'en-GB',{weekday:'short',day:'numeric',month:'short'}); }
+
+function renderLeftStrip(){
+  const z=$('#leftZone'); z.innerHTML='';
+  const bi=budgetInfo(); if(!bi.budget) return;
+  const c=document.createElement('div'); c.className='card leftstrip';
+  c.innerHTML=`<div><div class="big ${bi.leftWeek<0?'over':''}">${money(bi.leftWeek)}</div>
+      <div class="sub">${bi.leftWeek<0?tr('over budget','予算オーバー'):esc(weekLeftLabel(bi))}${bi.segDays>=7||bi.weekEnd.getMonth()===new Date(+bi.weekEnd+DAY).getMonth()?' · '+money(bi.leftMonth)+' '+tr('left this month','今月の残り'):''}</div></div>
+    <span class="go">${tr('Budget','予算')} ›</span>`;
+  c.onclick=()=>switchTab('budget'); z.appendChild(c);
+}
+
+function renderBudget(){
+  const z=$('#budgetBody'); z.innerHTML='';
+  const bi=budgetInfo();
+  if(!bi.budget){
+    z.innerHTML=`<div class="card hero"><div class="lbl">${tr('Set your monthly food budget','毎月の食費の予算を決めましょう')}</div>
+      <p class="sub" style="margin:6px 0 12px;">${tr('Then you will see how much is left this week and this month, after every receipt.','レシートを入れるたびに、今週・今月の残りが分かります。')}</p>
+      <div style="display:flex;gap:10px;align-items:center;"><span style="font-weight:800;font-size:22px;">${esc(cur())}</span>
+      <input type="number" id="b_set" inputmode="numeric" placeholder="60000" style="flex:1;height:56px;font-size:22px;text-align:right;"></div>
+      <button class="bigbtn" id="b_save" style="margin-top:12px;">${tr('Save budget','予算を保存')}</button></div>`;
+    $('#b_save').onclick=()=>{ const v=Math.round(parseFloat($('#b_set').value)||0); if(v<=0){ toast(tr('Type an amount','金額を入れてください')); return; } setSetting('monthlyBudget',v); renderBudget(); };
+    renderReceiptList(z); return;
+  }
+  const pctW=bi.allowance?Math.min(100,Math.round(bi.spentWeek/bi.allowance*100)):100;
+  const pctM=Math.min(100,Math.round(bi.spentMonth/bi.budget*100));
+  const overW=bi.leftWeek<0, overM=bi.leftMonth<0;
+  const monthName=new Date().toLocaleDateString(ja()?'ja-JP':'en-GB',{month:'long'});
+  z.innerHTML=`
+    <div class="card hero">
+      <div class="lbl">${overW?tr('Over budget this week','今週は予算オーバー'):(bi.segDays>=7?tr('Left to spend this week','今週あと使えるお金'):tr('Left to spend '+weekLeftLabel(bi).replace(/^left /,''),weekLeftLabel(bi)))}</div>
+      <div class="huge ${overW?'over':''}">${money(Math.abs(bi.leftWeek))}${overW?'':''}</div>
+      <div class="of">${tr(`spent ${money(bi.spentWeek)} of ${money(bi.allowance)}`,`${money(bi.allowance)}中 ${money(bi.spentWeek)}使用`)} <br>${esc(weekRange(bi))}</div>
+      <div class="bar"><b class="${overW?'over':''}" style="width:${pctW}%"></b></div>
+    </div>
+    <div class="card hero" style="margin-top:10px;">
+      <div class="lbl">${overM?tr(`Over budget in ${monthName}`,`${monthName}は予算オーバー`):tr(`Left in ${monthName}`,`${monthName}の残り`)}</div>
+      <div class="huge ${overM?'over':''}" style="font-size:36px;">${money(Math.abs(bi.leftMonth))}</div>
+      <div class="of">${tr(`spent ${money(bi.spentMonth)} of ${money(bi.budget)}`,`${money(bi.budget)}中 ${money(bi.spentMonth)}使用`)}</div>
+      <div class="bar"><b class="${overM?'over':''}" style="width:${pctM}%"></b></div>
+    </div>
+    <button class="bigbtn" id="b_rcpt" style="margin-top:14px;"><span class="ic">🧾</span>${tr('Add a receipt','レシートを入れる')}</button>
+    <p class="hint" style="margin-top:12px;">${tr("Each week gets a fair share of what's left this month. Money you don't spend carries on to the next weeks.",'毎週の金額は「今月の残り」を残りの日数で分けたものです。使わなかった分は次の週に回ります。')}</p>`;
+  $('#b_rcpt').onclick=()=>openReceipt();
+  renderReceiptList(z);
+  const ed=document.createElement('div'); ed.className='card'; ed.style.marginTop='14px';
+  ed.innerHTML=`<div class="set-row"><span class="lbl">${tr('Monthly budget','毎月の予算')}<div class="sub">${money(bi.budget)}</div></span><button class="chip" id="b_edit">${tr('Change','変更')}</button></div>`;
+  z.appendChild(ed);
+  $('#b_edit').onclick=()=>{
+    openModal(`<h2>${tr('Monthly budget','毎月の予算')}</h2>
+      <input type="number" id="b_val" inputmode="numeric" value="${bi.budget}" class="total-in" style="font-size:30px !important;height:64px !important;">
+      <button class="bigbtn" id="b_ok" style="margin-top:14px;">${tr('Save','保存')}</button>`,()=>{
+      $('#b_ok').onclick=()=>{ const v=Math.max(0,Math.round(parseFloat($('#b_val').value)||0)); setSetting('monthlyBudget',v); closeModal(); renderBudget(); renderLeftStrip(); };
+    });
+  };
+}
+function renderReceiptList(z){
+  const ms=new Date(); ms.setDate(1); ms.setHours(0,0,0,0);
+  const prev=new Date(ms); prev.setMonth(prev.getMonth()-1);
+  const rows=(S.spend||[]).filter(s=>s&&s.at>=+prev).sort((a,b)=>b.at-a.at);
+  const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Receipts','レシート'); z.appendChild(t);
+  // per-shop totals this month
+  const thisM=rows.filter(s=>s.at>=+ms);
+  if(thisM.length){
+    const by={}; thisM.forEach(s=>{ const k=s.shop||tr('Other','その他'); by[k]=(by[k]||0)+(+s.total||0); });
+    const p=document.createElement('p'); p.className='hint'; p.style.marginTop='-4px';
+    p.textContent=tr('This month: ','今月：')+Object.entries(by).map(([k,v])=>`${k} ${money(v)}`).join(' · ');
+    z.appendChild(p);
+  }
+  const card=document.createElement('div'); card.className='card';
+  if(!rows.length){ card.innerHTML=`<div class="empty" style="padding:26px;">${tr('No receipts yet. Tap the 🧾 Receipt button after shopping.','まだレシートがありません。買い物のあと🧾ボタンを押してください。')}</div>`; }
+  rows.forEach(s=>{
+    const r=document.createElement('div'); r.className='rcpt';
+    r.innerHTML=`<div class="when">${esc(fmtDay(s.at))}<small>${esc(s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他')))}${s.by?' · '+esc(s.by):''}</small></div><div class="amt">${money(s.total)}</div>`;
+    r.onclick=()=>openReceipt(s); card.appendChild(r);
+  });
+  z.appendChild(card);
+}
+
+/* ---------- RECEIPTS ----------
+   Photo -> Claude reads the total (Edge Function) -> Mum checks it -> Save.
+   Save stays locked until the total has been on screen for 3.5 seconds, so a
+   misread number cannot be saved with a reflex tap. Typing the total by hand
+   works the same way, and is the fallback whenever reading fails. */
+function prepReceiptImage(file){
+  return new Promise((res,rej)=>{ const img=new Image(); const r=new FileReader();
+    r.onerror=()=>rej(new Error('read'));
+    r.onload=()=>{ img.onerror=()=>rej(new Error('decode')); img.onload=()=>{ const max=1568; let w=img.width,h=img.height;
+      const s=Math.min(1,max/Math.max(w,h)); w=Math.round(w*s); h=Math.round(h*s);
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h; cv.getContext('2d').drawImage(img,0,0,w,h);
+      res(cv.toDataURL('image/jpeg',0.8)); }; img.src=r.result; };
+    r.readAsDataURL(file); });
+}
+async function readReceipt(dataUrl){
+  const key=shareKey(); if(!CLOUD||!key) return {ok:false,error:'nosync'};
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const to=setTimeout(()=>ctl&&ctl.abort(),45000);
+  try{
+    const res=await fetch(RECEIPT_FN,{method:'POST',signal:ctl?ctl.signal:undefined,
+      headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json','x-shop-key':key},
+      body:JSON.stringify({image:dataUrl.split(',')[1],media_type:'image/jpeg'})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok||!j.ok) return {ok:false,error:j.error||('http_'+res.status)};
+    return j;
+  }catch(e){ return {ok:false,error:'network'}; }
+  finally{ clearTimeout(to); }
+}
+function matchShop(name){
+  const n=norm(name); if(!n) return '';
+  const shops=S.settings.shops||DEFAULT_SHOPS;
+  const hit=shops.find(s=>n.includes(norm(s))||norm(s).includes(n));
+  if(hit) return hit;
+  if(/yaoko|ヤオコー|やおこー/i.test(n)) return shops.find(s=>/ヤオコー/.test(s))||'';
+  if(/かみむら|上村|kamimura|肉匠/i.test(n)) return shops.find(s=>/かみむら|肉匠/.test(s))||'';
+  return '';
+}
+const isoDay=d=>{ const x=new Date(d); const z=new Date(x.getTime()-x.getTimezoneOffset()*6e4); return z.toISOString().slice(0,10); };
+
+function openReceipt(existing){
+  const shops=(S.settings.shops||DEFAULT_SHOPS).concat([tr('Other','その他')]);
+  const st={shop:existing?(existing.shop||shops[shops.length-1]):(S.settings.lastShop&&shops.includes(S.settings.lastShop)?S.settings.lastShop:shops[0]),
+            total:existing?String(existing.total):'', day:isoDay(existing?existing.at:Date.now()),
+            src:existing?(existing.src||'typed'):'', photo:'', stage:existing?'confirm':'start', note:'', shownAt:0};
+  const editId=existing?spendId(existing):'';
+  let ticker=null;
+  const stop=()=>{ if(ticker){ clearInterval(ticker); ticker=null; } };
+  const draw=()=>{
+    stop();
+    const shopSeg=`<label>${tr('Which shop?','どのお店？')}</label><div class="seg" id="r_shop">${shops.map(s=>`<button class="${s===st.shop?'on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+    let inner='';
+    if(st.stage==='start'){
+      inner=`${shopSeg}
+        <label class="bigbtn" style="margin-top:20px;color:#fff;font-size:18px;"><span class="ic">📷</span>${tr('Take a photo of the receipt','レシートを撮る')}
+          <input type="file" accept="image/*" capture="environment" id="r_file" style="display:none;"></label>
+        <button class="bigbtn ghost" id="r_type" style="margin-top:10px;">⌨️ ${tr('Type the total instead','合計を手で入力')}</button>`;
+    } else if(st.stage==='reading'){
+      inner=`${st.photo?`<img class="rimg" src="${esc(st.photo)}" alt="">`:''}<div class="spinner"></div>
+        <p class="sub" style="text-align:center;">${tr('Reading the receipt…','レシートを読み取り中…')}</p>`;
+    } else {
+      inner=`${shopSeg}
+        ${st.photo?`<img class="rimg" src="${esc(st.photo)}" alt="">`:''}
+        ${st.note?`<p class="sub" style="margin:8px 2px 0;color:${st.src==='photo'?'var(--ok)':'var(--coral)'};font-weight:700;">${esc(st.note)}</p>`:''}
+        <label>${tr('Total on the receipt (合計)','レシートの合計')} (${esc(cur())})</label>
+        <input type="number" id="r_total" class="total-in" inputmode="numeric" placeholder="0" value="${esc(st.total)}">
+        <label>${tr('Date','日付')}</label><input type="date" id="r_day" value="${esc(st.day)}" max="${isoDay(Date.now())}">
+        <button class="bigbtn ok" id="r_save" style="margin-top:18px;" disabled></button>
+        ${existing?`<button class="bigbtn danger" id="r_del" style="margin-top:10px;">${tr('Delete this receipt','このレシートを削除')}</button>`:''}`;
+    }
+    openModal(`<h2>${existing?tr('Edit receipt','レシートを編集'):tr('Add a receipt','レシートを入れる')}</h2>${inner}`,()=>{
+      $$('#r_shop button').forEach(b=>b.onclick=()=>{ st.shop=b.getAttribute('data-s'); $$('#r_shop button').forEach(x=>x.classList.toggle('on',x===b)); });
+      const f=$('#r_file'); if(f) f.onchange=async e=>{
+        const file=e.target.files&&e.target.files[0]; if(!file) return;
+        try{ st.photo=await prepReceiptImage(file); }catch(err){ st.stage='confirm'; st.src='typed'; st.note=tr("Couldn't open that photo - please type the total.",'写真を開けませんでした。合計を入力してください。'); draw(); return; }
+        st.stage='reading'; draw();
+        const r=await readReceipt(st.photo);
+        if(!$('#modalRoot').innerHTML) return;        // closed while reading
+        if(r.ok&&r.total>0){
+          st.total=String(Math.round(r.total)); st.src='photo';
+          st.note=tr('Read from the photo - check it matches the receipt.','写真から読み取りました。レシートと同じか確認してください。');
+          const ms=matchShop(r.store); if(ms) st.shop=ms;
+          if(r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)){ const d=new Date(r.date+'T12:00:00'); if(+d<=Date.now()+DAY&&+d>Date.now()-31*DAY) st.day=r.date; }
+        } else {
+          st.src='typed';
+          st.note=r.error==='nosync'?tr('Automatic reading needs sync turned on. Please type the total.','自動読み取りには同期が必要です。合計を入力してください。')
+                 :tr("Couldn't read it automatically - please type the total.",'自動で読み取れませんでした。合計を入力してください。');
+        }
+        st.stage='confirm'; draw();
+      };
+      const ty=$('#r_type'); if(ty) ty.onclick=()=>{ st.stage='confirm'; st.src='typed'; draw(); setTimeout(()=>{ const t=$('#r_total'); if(t) t.focus(); },80); };
+      const tot=$('#r_total');
+      if(tot){
+        const btn=$('#r_save');
+        const val=()=>Math.round(parseFloat(tot.value)||0);
+        st.shownAt=val()>0?Date.now():0;
+        const paint=()=>{
+          const v=val();
+          if(v<=0){ st.shownAt=0; btn.disabled=true; btn.textContent=tr('Type the total','合計を入力'); return; }
+          if(!st.shownAt) st.shownAt=Date.now();
+          const left=CONFIRM_MS-(Date.now()-st.shownAt);
+          if(left>0){ btn.disabled=true; btn.textContent=tr(`Check the total… ${Math.ceil(left/1000)}`,`合計を確認… ${Math.ceil(left/1000)}`); }
+          else { btn.disabled=false; btn.textContent=tr(`Save ${money(v)}`,`${money(v)} を保存`); }
+        };
+        tot.oninput=()=>{ st.total=tot.value; paint(); };
+        $('#r_day').onchange=e=>{ st.day=e.target.value||isoDay(Date.now()); };
+        paint(); ticker=setInterval(paint,200);
+        btn.onclick=()=>{
+          const v=val(); if(v<=0||btn.disabled) return;
+          const today=isoDay(Date.now());
+          const at=(st.day===today||!st.day)?(existing&&isoDay(existing.at)===today?existing.at:Date.now()):(+new Date(st.day+'T12:00:00'));
+          // fix the id BEFORE changing total/at: an old v5 row's id is derived from them
+          if(existing){
+            // S may have been replaced by a sync while this was open: edit the live row
+            let row=S.spend.find(x=>spendId(x)===editId);
+            if(!row){ row=Object.assign({},existing); S.spend.push(row); }
+            row.id=editId; Object.assign(row,{total:v,shop:st.shop,at,edited:Date.now()}); }
+          else S.spend.push({id:uid(),at,total:v,shop:st.shop,by:ROLE||'',src:st.src||'typed'});
+          setSetting('lastShop',st.shop,true);
+          save(); stop(); closeModal(); rerenderActive(); renderLeftStrip();
+          const bi=budgetInfo();
+          toast(bi.budget?tr(`Saved. ${money(bi.leftWeek)} left this week`,`保存しました。今週の残り ${money(bi.leftWeek)}`):tr('Saved','保存しました'));
+        };
+        const del=$('#r_del'); if(del) del.onclick=()=>{ if(!confirm(tr('Delete this receipt?','このレシートを削除しますか？'))) return;
+          tomb(editId); S.spend=S.spend.filter(x=>spendId(x)!==editId); save(); stop(); closeModal(); rerenderActive(); renderLeftStrip(); };
+      }
+    },false,stop);
+  };
+  draw();
 }
 
 /* ---------- SETTINGS ---------- */
+let codeShownUntil=0;
 function renderSettings(){
+  const z=$('#setBody'); z.innerHTML='';
+  const liveKey=shareKey();
+  const masked=liveKey?liveKey.replace(/[^-](?=.*-.{4}$)/g,'•'):'';
+  const showCode=liveKey&&Date.now()<codeShownUntil;
+  z.innerHTML=`
+    <div class="sec-title">${tr("Who's using this phone",'この端末を使う人')}</div>
+    <div class="card pad"><div class="role-pick" id="rolePick"></div>
+      <p class="sub" style="margin:10px 2px 0;">${tr('Items you add are tagged with your name.','追加した品にあなたの名前が付きます。')}</p></div>
+
+    <div class="sec-title">${tr('General','一般')}</div>
+    <div class="card">
+      <div class="set-row"><span class="lbl">${tr('Language','言語')}</span><select id="langSel"><option value="en">English</option><option value="ja">日本語</option></select></div>
+      <div class="set-row"><span class="lbl">${tr('Currency','通貨')}</span><select id="curSel"><option value="¥">¥ Yen</option><option value="£">£ Pound</option><option value="$">$ Dollar</option><option value="€">€ Euro</option></select></div>
+      <div class="set-row"><span class="lbl">${tr('Monthly budget','毎月の予算')}<div class="sub">${S.settings.monthlyBudget?money(S.settings.monthlyBudget):tr('Not set','未設定')}</div></span><button class="chip" id="goBudget">${tr('Budget','予算')} ›</button></div>
+    </div>
+
+    <div class="sec-title">${tr('Aisles','売り場')}</div>
+    <p class="hint" style="margin-top:-4px;">${tr('Drag ≡ to match the order you walk the shop. Tap a name to rename or hide it.','≡ をドラッグして、お店を回る順に並べます。名前をタップで変更・非表示。')}</p>
+    <div class="card" id="catOrderBody"></div>
+    <button class="bigbtn ghost" id="addAisleBtn" style="margin-top:10px;"><span class="ic">＋</span>${tr('Add an aisle','売り場を追加')}</button>
+
+    <div class="sec-title">${tr('Saved items','保存した品')}</div>
+    <p class="hint" style="margin-top:-4px;">${tr('Everything you have added before, and the aisle it goes in.','これまでに追加した品と、その売り場。')}</p>
+    <details class="fold" id="itemFold"><summary id="itemFoldSummary"></summary>
+      <input type="text" id="itemSearch" style="width:100%;height:50px;margin-bottom:8px;" placeholder="${tr('Search…','検索…')}">
+      <div id="itemBody"></div></details>
+
+    <div class="sec-title">${tr('Sync between phones','2台の同期')}</div>
+    <div class="card">
+      <div class="set-row"><span class="lbl">${tr('Status','状態')}<div class="sub" id="syncInfo"></div></span></div>
+      <div class="set-row" style="display:block;">
+        <span class="lbl">${tr('Share code (same on both phones)','共有コード（2台で同じ）')}</span>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+          <div class="code" style="flex:1;">${liveKey?esc(showCode?liveKey:masked):tr('Not set','未設定')}</div>
+          ${liveKey?`<button class="chip" id="codeToggle">${showCode?tr('Hide','隠す'):tr('Show','表示')}</button>`:''}</div>
+        <p class="sub" style="margin:6px 0 0;">${liveKey?tr('Hidden so nobody can read it over your shoulder. Never post it anywhere.','のぞき見防止のため隠しています。どこにも貼らないでください。'):tr('This phone will not sync until a code is set.','コードを設定するまで同期しません。')}</p>
+      </div>
+      <div class="set-row"><button class="bigbtn ghost" id="shareSetupBtn">${tr('Set up / change share code','共有コードの設定・変更')}</button></div>
+      <div class="set-row" id="undoJoinRow" style="display:none;"><button class="bigbtn ghost" id="undoJoinBtn">${tr('Undo the last join','最後の参加を元に戻す')}</button></div>
+      <div class="set-row"><button class="bigbtn ghost" id="reloadBtn">${tr('Reload from cloud','クラウドから再読込')}</button></div>
+      <div class="set-row"><button class="bigbtn danger" id="resetBtn">${tr('Reset everything on this phone','この端末をすべてリセット')}</button></div>
+    </div>`;
   // role
-  const rp=$('#rolePick'); rp.innerHTML='';
-  (S.settings.members||[]).forEach(mem=>{const b=document.createElement('button'); b.className=(ROLE===mem.name)?'on':''; b.textContent=(mem.role==='primary'?'👑 ':'')+mem.name; b.onclick=()=>{ROLE=mem.name; localStorage.setItem(ROLE_KEY,ROLE); renderSettings(); renderList();}; rp.appendChild(b);});
-  $('#langSel').value=S.settings.lang; $('#curSel').value=S.settings.currency; $('#curSym2').textContent=cur();
-  $('#storeInp').value=S.settings.store||''; $('#budgetInp').value=S.settings.monthlyBudget||'';
-  const ja=S.settings.lang==='ja', liveKey=shareKey();
-  const scv=$('#shareCodeView'); if(scv) scv.textContent=liveKey||(ja?'未設定':'Not set');
-  const sch=$('#shareCodeHint');
-  if(sch) sch.textContent=!CLOUD?'Cloud sync is not configured.'
-    :(liveKey?(ja?'もう1台にも同じコードを入れてください。':'The other phone needs this same code.')
-             :(ja?'コードを設定するまで、この端末は同期しません。':'This phone will not sync until a code is set.'));
-  const si=$('#syncInfo'); if(si) si.textContent=CLOUD?(liveKey||(ja?'共有コード未設定':'No share code set')):'Add Supabase keys to enable';
+  const rp=$('#rolePick');
+  (S.settings.members||[]).forEach(mem=>{ const b=document.createElement('button'); b.className=(ROLE===mem.name)?'on':''; b.textContent=(mem.role==='primary'?'👑 ':'')+mem.name;
+    b.onclick=()=>{ ROLE=mem.name; try{localStorage.setItem(ROLE_KEY,ROLE);}catch(e){} renderSettings(); }; rp.appendChild(b); });
+  $('#langSel').value=S.settings.lang; $('#curSel').value=S.settings.currency;
+  $('#langSel').onchange=e=>{ setSetting('lang',e.target.value); applyLang(); switchTab('set'); };
+  $('#curSel').onchange=e=>{ setSetting('currency',e.target.value); renderSettings(); };
+  $('#goBudget').onclick=()=>switchTab('budget');
+  const map={saving:tr('Saving…','保存中…'),ok:tr('Synced with the other phone','もう1台と同期済み'),err:tr('Offline - will sync when back online','オフライン（つながると同期）'),
+    nokey:tr('No share code on this phone','共有コード未設定'),norow:tr('The cloud copy is missing. Ask Noah to check Supabase.','クラウドのデータが見つかりません。'),off:tr('Cloud sync not configured','同期は未設定')};
+  $('#syncInfo').textContent=map[syncState]||'';
+  const ct=$('#codeToggle'); if(ct) ct.onclick=()=>{ codeShownUntil=Date.now()<codeShownUntil?0:Date.now()+20000; renderSettings();
+    if(codeShownUntil) setTimeout(()=>{ if(Date.now()>=codeShownUntil&&$('#view-set').classList.contains('active')) renderSettings(); },20200); };
   let pre=null; try{ pre=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
-  const ujr=$('#undoJoinRow'); if(ujr) ujr.style.display=pre?'':'none';
-  // aisle order (editable)
+  $('#undoJoinRow').style.display=pre?'':'none';
+  $('#shareSetupBtn').onclick=()=>openShareSetup();
+  $('#undoJoinBtn').onclick=undoJoin;
+  $('#reloadBtn').onclick=async()=>{ if(!canSync()){ openShareSetup(); return; } const r=await cloudPull();
+    if(r){ adopt(mergeState(S,r)); applyLang(); switchTab('list'); toast(tr('Reloaded','読み込みました')); } else toast(tr('Could not reach the cloud','クラウドにつながりません')); };
+  $('#resetBtn').onclick=()=>{ if(confirm(tr('Reset everything on this phone? This cannot be undone.','この端末をすべてリセットしますか？元に戻せません。'))){ S=blank(); save(false); applyLang(); switchTab('list'); } };
+  $('#addAisleBtn').onclick=addAisle;
+  renderAisles(); renderSavedItems();
+}
+function renderAisles(){
   const ob=$('#catOrderBody'); ob.innerHTML='';
-  const order=(S.catOrder||[]).filter(id=>catObj(id));
-  order.forEach((cid,i)=>{
+  const order=(S.catOrder||[]).filter((id,i,a)=>catObj(id).id===id&&a.indexOf(id)===i);
+  order.forEach(cid=>{
     const c=catObj(cid); const cnt=S.list.filter(x=>x.cat===cid&&!x.checked).length;
-    const r=document.createElement('div'); r.className='ordrow'; if(c.hidden) r.style.opacity='.45';
-    r.innerHTML=`<span class="em" style="font-size:19px;">${esc(c.em)}</span><span class="oname" style="color:${c.color};">${esc(catName(cid))}</span>${cnt?`<span class="sub" style="margin-right:6px;">·${cnt}</span>`:''}
-      <span class="arr"><button ${i===0?'disabled':''} data-up>↑</button><button ${i===order.length-1?'disabled':''} data-dn>↓</button><button class="xbtn" data-rm title="remove">${c.hidden?'＋':'×'}</button></span>`;
-    r.querySelector('[data-up]').onclick=()=>{if(i>0){[order[i-1],order[i]]=[order[i],order[i-1]]; S.catOrder=order; save(); renderSettings();}};
-    r.querySelector('[data-dn]').onclick=()=>{if(i<order.length-1){[order[i+1],order[i]]=[order[i],order[i+1]]; S.catOrder=order; save(); renderSettings();}};
-    r.querySelector('[data-rm]').onclick=()=>{ if(c.hidden){c.hidden=false;} else { c.hidden=true; S.list.forEach(it=>{if(it.cat===cid)it.cat='other';}); } save(); renderSettings(); };
-    r.querySelector('.oname').onclick=()=>{const nv=prompt(S.settings.lang==='ja'?'売り場の名前':'Rename aisle',catName(cid)); if(nv&&nv.trim()){ if(S.settings.lang==='ja')c.ja=nv.trim(); else c.en=nv.trim(); save(); renderSettings();}};
+    const r=document.createElement('div'); r.className='ordrow'+(c.hidden?' hiddencat':''); r.dataset.id=cid;
+    r.innerHTML=`<span class="em">${esc(c.em)}</span><span class="oname">${esc(catName(cid))}${c.hidden?` <small class="sub">(${tr('hidden','非表示')})</small>`:''}${cnt?` <small class="sub">· ${cnt}</small>`:''}</span><span class="handle" aria-label="drag">≡</span>`;
+    r.querySelector('.oname').onclick=()=>openAisleMenu(cid);
     ob.appendChild(r);
   });
-  // prices
-  const allCats=Object.values(S.catalog).sort((a,b)=>a.name.localeCompare(b.name));
-  const priceFoldSummary=$('#priceFoldSummary');
-  if(priceFoldSummary) priceFoldSummary.textContent=(S.settings.lang==='ja'?'保存された値段 ':'Saved prices ')+`(${allCats.length}) ▾`;
-  const priceSearchEl=$('#priceSearch');
-  if(priceSearchEl) priceSearchEl.placeholder=S.settings.lang==='ja'?'値段を検索…':'Search saved prices…';
-  const renderPriceBody=()=>{
-    const pb=$('#priceBody'); if(!pb) return; pb.innerHTML='';
-    const q=norm((priceSearchEl&&priceSearchEl.value)||'');
-    const cats=q?allCats.filter(c=>norm(c.name).includes(q)):allCats;
-    if(!allCats.length){ pb.innerHTML=`<div class="empty" style="padding:24px;">${S.settings.lang==='ja'?'値段を入れると、ここに保存されます。':'Prices you enter while shopping are saved here.'}</div>`; return; }
-    if(!cats.length){ pb.innerHTML=`<div class="empty" style="padding:24px;">${S.settings.lang==='ja'?'見つかりません':'No matches'}</div>`; return; }
-    cats.forEach(c=>{const r=document.createElement('div'); r.className='set-row';
-      r.innerHTML=`<span class="lbl">${esc(c.name)} <span class="sub">${esc(catName(c.cat))}</span></span><span style="display:flex;align-items:center;gap:6px;">${cur()}<input type="number" inputmode="numeric" min="0" value="${c.price||''}" style="width:88px;height:40px;text-align:right;" data-pn="${esc(norm(c.name))}"><button class="del" data-del="${esc(norm(c.name))}">×</button></span>`;
-      r.querySelector('[data-pn]').onchange=e=>{c.price=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
-      r.querySelector('[data-del]').onclick=()=>{delete S.catalog[norm(c.name)]; save(); renderSettings();};
-      pb.appendChild(r);});
-  };
-  renderPriceBody();
-  if(priceSearchEl) priceSearchEl.oninput=renderPriceBody;
+  enableDrag(ob,ids=>{ S.catOrder=ids; aislesChanged(); });
+}
+/* Drag a row by its ≡ handle. Rows jump into place as the finger passes the middle
+   of the next row - simple, and works the same with touch and mouse. */
+function enableDrag(container,onDone){
+  $$('.handle',container).forEach(h=>{
+    h.addEventListener('pointerdown',e=>{
+      const row=h.closest('.ordrow'); if(!row) return; e.preventDefault();
+      try{ h.setPointerCapture(e.pointerId); }catch(_){}
+      row.classList.add('dragging'); const before=[...container.children].map(x=>x.dataset.id).join();
+      const move=ev=>{ const y=ev.clientY; let tgt=null;
+        for(const s of [...container.children]){ if(s===row) continue; const b=s.getBoundingClientRect(); if(y<b.top+b.height/2){ tgt=s; break; } }
+        if(tgt!==row.nextSibling) container.insertBefore(row,tgt); };
+      const up=()=>{ h.removeEventListener('pointermove',move); h.removeEventListener('pointerup',up); h.removeEventListener('pointercancel',up);
+        row.classList.remove('dragging'); const ids=[...container.children].map(x=>x.dataset.id); if(ids.join()!==before) onDone(ids); };
+      h.addEventListener('pointermove',move); h.addEventListener('pointerup',up); h.addEventListener('pointercancel',up);
+    });
+  });
+}
+function openAisleMenu(cid){
+  const c=catObj(cid); const i=S.catOrder.indexOf(cid);
+  openModal(`<h2>${esc(c.em)} ${esc(catName(cid))}</h2>
+    <label>${tr('Name','名前')}</label><input type="text" id="am_name" value="${esc(catName(cid))}">
+    <label>${tr('Emoji','絵文字')}</label><input type="text" id="am_em" value="${esc(c.em)}" style="width:90px;text-align:center;font-size:24px;">
+    <div class="seg" style="margin-top:16px;"><button id="am_up" ${i<=0?'disabled':''}>↑ ${tr('Move up','上へ')}</button><button id="am_dn" ${i>=S.catOrder.length-1?'disabled':''}>↓ ${tr('Move down','下へ')}</button></div>
+    <button class="bigbtn" id="am_save" style="margin-top:16px;">${tr('Save','保存')}</button>
+    ${cid==='other'?'':`<button class="bigbtn ghost" id="am_hide" style="margin-top:10px;">${c.hidden?tr('Show this aisle again','この売り場を表示する'):tr('Hide this aisle','この売り場を隠す')}</button>`}`,()=>{
+    const mv=d=>{ const j=S.catOrder.indexOf(cid), k=j+d; if(k<0||k>=S.catOrder.length) return; [S.catOrder[j],S.catOrder[k]]=[S.catOrder[k],S.catOrder[j]]; aislesChanged(); closeModal(); renderAisles(); };
+    $('#am_up').onclick=()=>mv(-1); $('#am_dn').onclick=()=>mv(1);
+    $('#am_save').onclick=()=>{ const nv=$('#am_name').value.trim(); if(nv){ if(ja()) c.ja=nv; else c.en=nv; } const em=$('#am_em').value.trim(); if(em) c.em=em; aislesChanged(); closeModal(); renderAisles(); };
+    const hb=$('#am_hide'); if(hb) hb.onclick=()=>{ c.hidden=!c.hidden; if(c.hidden) S.list.forEach(it=>{ if(it.cat===cid) it.cat='other'; }); aislesChanged(); closeModal(); renderAisles(); };
+  });
 }
 function addAisle(){
   const palette=['#639922','#378add','#d4537e','#ba7517','#7f77dd','#1d9e9e','#d6608a','#3fa7d6','#bb8a1e'];
-  openModal(`<h2>${S.settings.lang==='ja'?'売り場を追加':'Add an aisle'}</h2>
-    <label>${S.settings.lang==='ja'?'名前':'Name'}</label><input type="text" id="a_name" placeholder="${S.settings.lang==='ja'?'例：お花':'e.g. Flowers'}">
-    <label>${S.settings.lang==='ja'?'絵文字':'Emoji'}</label><input type="text" id="a_em" value="🛒" maxlength="2" style="width:80px;text-align:center;font-size:22px;">
-    <button class="bigbtn" id="a_save" style="margin-top:16px;">${S.settings.lang==='ja'?'追加':'Add aisle'}</button>`,()=>{
-    $('#a_save').onclick=()=>{const nm=$('#a_name').value.trim(); if(!nm){toast(S.settings.lang==='ja'?'名前を入れてください':'Enter a name');return;}
-      const id='cust_'+uid(); const color=palette[(S.cats.length)%palette.length];
-      S.cats.push({id,en:nm,ja:nm,em:$('#a_em').value||'🛒',color}); S.catOrder.push(id);
-      // place before 'other'
-      const oi=S.catOrder.indexOf('other'); if(oi>-1){S.catOrder.splice(S.catOrder.indexOf(id),1); S.catOrder.splice(oi,0,id);}
-      save(); closeModal(); renderSettings();};
+  openModal(`<h2>${tr('Add an aisle','売り場を追加')}</h2>
+    <label>${tr('Name','名前')}</label><input type="text" id="a_name" placeholder="${tr('e.g. Flowers','例：お花')}">
+    <label>${tr('Emoji','絵文字')}</label><input type="text" id="a_em" value="🛒" style="width:90px;text-align:center;font-size:24px;">
+    <button class="bigbtn" id="a_save" style="margin-top:16px;">${tr('Add aisle','追加')}</button>`,()=>{
+    $('#a_save').onclick=()=>{ const nm=$('#a_name').value.trim(); if(!nm){ toast(tr('Enter a name','名前を入れてください')); return; }
+      const id='cust_'+uid(); S.cats.push({id,en:nm,ja:nm,em:$('#a_em').value.trim()||'🛒',color:palette[S.cats.length%palette.length]});
+      const oi=S.catOrder.indexOf('other'); if(oi>-1) S.catOrder.splice(oi,0,id); else S.catOrder.push(id);
+      aislesChanged(); closeModal(); renderAisles(); };
   });
 }
+function renderSavedItems(){
+  const all=Object.entries(S.catalog).filter(([,c])=>c&&c.name);
+  $('#itemFoldSummary').textContent=tr(`Show saved items (${all.length}) ▾`,`保存した品を表示（${all.length}）▾`);
+  const draw=()=>{
+    const body=$('#itemBody'); body.innerHTML='';
+    const q=norm($('#itemSearch').value);
+    const hits=all.filter(([k,c])=>!q||k.includes(q)||norm(catName(c.cat)).includes(q));
+    if(!hits.length){ body.innerHTML=`<div class="card"><div class="empty" style="padding:24px;">${all.length?tr('No matches','見つかりません'):tr('Items you add are saved here.','追加した品がここに保存されます。')}</div></div>`; return; }
+    const order=(S.catOrder||[]).concat(['other']).filter((id,i,a)=>a.indexOf(id)===i);
+    order.forEach(cid=>{
+      const group=hits.filter(([,c])=>catObj(c.cat).id===cid).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ja'));
+      if(!group.length) return;
+      const cc=catObj(cid);
+      const h=document.createElement('div'); h.className='catchip'; h.innerHTML=`<span class="em">${esc(cc.em)}</span>${esc(catName(cid))} <span class="n">${group.length}</span>`; body.appendChild(h);
+      const card=document.createElement('div'); card.className='card';
+      group.forEach(([k,c])=>{ const r=document.createElement('div'); r.className='set-row'; r.style.padding='10px 10px 10px 16px';
+        r.innerHTML=`<span class="lbl" style="font-size:18px;">${esc(c.name)}</span><select style="max-width:46%;height:44px;">${aisleOptions(c.cat)}</select><button class="del" aria-label="delete">×</button>`;
+        r.querySelector('select').onchange=e=>{ setAisle(c.name,e.target.value); save(); draw(); };
+        r.querySelector('.del').onclick=()=>{ const keep=S.catalog[k]; tomb('cat:'+k); delete S.catalog[k]; save(); renderSavedItems();
+          toast(tr('Deleted ','削除：')+c.name,tr('Undo','戻す'),()=>{ untomb('cat:'+k); S.catalog[k]=keep; save(); renderSavedItems(); }); };
+        card.appendChild(r); });
+      body.appendChild(card);
+    });
+  };
+  $('#itemSearch').oninput=draw; draw();
+}
+function undoJoin(){
+  let raw=null; try{ raw=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
+  if(!raw){ toast(tr('Nothing to undo','元に戻せるデータがありません')); return; }
+  if(!confirm(tr('Restore this phone to how it was before the last join? The share code stays as it is.','参加する前の状態に戻しますか？共有コードはそのままです。'))) return;
+  try{
+    const prevState=JSON.parse(raw), key=S.settings.shareKey;
+    adopt(prevState); setSetting('shareKey',key,true);
+    try{ localStorage.removeItem(LS_KEY+'_prejoin'); }catch(e){}
+    save(); applyLang(); switchTab('list'); toast(tr('Restored','元に戻しました'));
+  }catch(e){ toast(tr('Could not restore','戻せませんでした')); }
+}
 
-/* ---------- realtime polling during a shop ---------- */
-/* Polling used to run ONLY during a shop session, which meant an item added at home
-   was never pulled before the next save overwrote it. Now it runs whenever the app is
-   open - fast during a shop, relaxed otherwise - plus whenever the phone comes back
-   to the foreground, which is what actually matters on iOS. */
+/* ---------- polling ----------
+   Runs whenever the app is open: every 5 s while shopping (something ticked),
+   20 s otherwise, plus whenever the phone comes back to the foreground. */
 let pulling=false;
 async function syncNow(){
   if(!canSync()||pulling) return; pulling=true;
@@ -1360,186 +1467,198 @@ async function syncNow(){
     const remote=await cloudPull();
     if(remote){
       const merged=mergeState(S,remote);
-      const changedHere=!sameState(merged,S);
-      const aheadOfRow=!sameState(merged,remote);
-      const role=ROLE; S=merged; normalizeState(); ROLE=role;
-      try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}
+      const changedHere=!sameState(merged,S), aheadOfRow=!sameState(merged,remote);
+      adopt(merged); startPolling();
       if(changedHere) rerenderActive();
       if(aheadOfRow) save();          // we hold something the row does not - publish it
-      setSync('ok');
+      if(syncState!=='norow') setSync('ok');
     }
   }catch(e){ setSync('err'); }
   pulling=false;
 }
-function pollDelay(){ return (S.session&&S.session.active)?5000:20000; }
-function startPolling(){ stopPolling(); if(!canSync()) return; pollTimer=setInterval(syncNow,pollDelay()); }
-function stopPolling(){ if(pollTimer){clearInterval(pollTimer); pollTimer=null;} }
-/* Re-render whatever tab is actually open. This used to re-render the List tab only,
-   so a poll landing while you were on Plan/Meals/Schedule left stale data on screen. */
+let pollFast=null;
+function pollDelay(){ return (S&&S.list&&shopping())?5000:20000; }
+function startPolling(){ const fast=pollDelay()===5000; if(pollTimer&&pollFast===fast) return; stopPolling(); if(!canSync()) return; pollFast=fast; pollTimer=setInterval(syncNow,pollDelay()); }
+function stopPolling(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
+/* Re-render the open tab - but never yank away an open sheet or a field being typed in. */
+function currentTab(){ const on=$$('nav.tabs button').find(b=>b.classList.contains('on')); return on&&on.dataset.tab; }
+const RENDER={list:()=>renderList(),plan:()=>renderPlan(),meals:()=>renderMeals(),budget:()=>renderBudget(),set:()=>renderSettings()};
 function rerenderActive(){
   if(!document.body) return;
-  const mr=$('#modalRoot'); if(mr&&mr.innerHTML) return;        // never yank a modal away mid-edit
-  const ae=document.activeElement;
-  if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;  // nor a field being typed into
-  const on=$$('nav.tabs button').filter(b=>b.classList.contains('on'))[0];
-  const t=on&&on.dataset&&on.dataset.tab; if(!t) return;
-  const fn={list:renderList,plan:renderPlan,meals:renderMeals,sched:renderSchedule,set:renderSettings}[t];
-  if(fn) try{ fn(); }catch(e){}
+  const mr=$('#modalRoot'); if(mr&&mr.innerHTML) return;
+  const ae=document.activeElement; if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
+  const fn=RENDER[currentTab()]; if(fn) try{ fn(); }catch(e){ console.error(e); }
 }
 
 /* ---------- modal + toast ---------- */
-function openModal(html,after,center){
+let modalOnClose=null;
+function openModal(html,after,center,onClose){
   const root=$('#modalRoot');
-  root.innerHTML=`<div class="modal-bg"><div class="modal${center?' center':''}">${html}</div></div>`;
-  root.querySelector('.modal-bg').onclick=e=>{if(e.target.classList.contains('modal-bg'))closeModal();};
+  root.innerHTML=`<div class="modal-bg"><div class="modal${center?' center':''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  modalOnClose=onClose||null;
+  const t=$('#toast'); if(t){ t.style.opacity='0'; t.style.pointerEvents='none'; }   // never cover a sheet's buttons
+  root.querySelector('.modal-bg').onclick=e=>{ if(e.target.classList.contains('modal-bg')) closeModal(); };
   if(after) after();
 }
-function closeModal(){ $('#modalRoot').innerHTML=''; }
+function closeModal(){ const f=modalOnClose; modalOnClose=null; $('#modalRoot').innerHTML=''; if(f) try{ f(); }catch(e){} }
 function openPhoto(src){
   const ph=safePhoto(src); if(!ph) return;
   openModal(`<img src="${esc(ph)}" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:14px;display:block;">
-    <button class="bigbtn ghost" id="ph_close" style="margin-top:12px;">${S.settings.lang==='ja'?'閉じる':'Close'}</button>`,
-    ()=>{ $('#ph_close').onclick=closeModal; }, true);
+    <button class="bigbtn ghost" id="ph_close" style="margin-top:12px;">${tr('Close','閉じる')}</button>`,()=>{ $('#ph_close').onclick=closeModal; },true);
 }
 let toastTimer=null;
 function toast(msg,action,fn){
   let t=$('#toast');
-  if(!t){t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#23221c;color:#fff;padding:13px 18px;border-radius:14px;font-size:15px;font-weight:600;z-index:80;opacity:0;transition:.2s;max-width:92%;display:flex;align-items:center;gap:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);'; document.body.appendChild(t);}
+  if(!t){ t=document.createElement('div'); t.id='toast'; t.setAttribute('role','status');
+    t.style.cssText='position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2a1f16;color:#fff;padding:14px 18px;border-radius:16px;font-size:16px;font-weight:650;z-index:80;opacity:0;transition:opacity .2s;max-width:92%;display:flex;align-items:center;gap:16px;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none;';
+    document.body.appendChild(t); }
   t.innerHTML=`<span>${esc(msg)}</span>`;
-  if(action&&fn){const b=document.createElement('button'); b.textContent=action; b.style.cssText='background:none;border:0;color:#5dcaa5;font-weight:800;font-size:15px;cursor:pointer;'; b.onclick=()=>{fn(); t.style.opacity='0';}; t.appendChild(b);}
-  t.style.opacity='1'; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity='0',action?4200:1900);
+  if(action&&fn){ const b=document.createElement('button'); b.textContent=action; b.style.cssText='background:none;border:0;color:#f3c99a;font-weight:850;font-size:16px;cursor:pointer;padding:4px 2px;';
+    b.onclick=()=>{ fn(); t.style.opacity='0'; t.style.pointerEvents='none'; }; t.appendChild(b); }
+  t.style.opacity='1'; t.style.pointerEvents=action?'auto':'none';
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.style.opacity='0'; t.style.pointerEvents='none'; },action?4500:2200);
 }
-function timeAgo(ts){ const s=Math.floor((Date.now()-ts)/1000); if(s<60)return S.settings.lang==='ja'?'たった今':'just now'; const m=Math.floor(s/60); if(m<60)return m+(S.settings.lang==='ja'?'分前':'m ago'); const h=Math.floor(m/60); if(h<24)return h+(S.settings.lang==='ja'?'時間前':'h ago'); return Math.floor(h/24)+(S.settings.lang==='ja'?'日前':'d ago'); }
+function timeAgo(ts){ const s=Math.floor((Date.now()-ts)/1000); if(s<60) return tr('just now','たった今'); const m=Math.floor(s/60); if(m<60) return m+tr('m ago','分前'); const h=Math.floor(m/60); if(h<24) return h+tr('h ago','時間前'); return Math.floor(h/24)+tr('d ago','日前'); }
 
 /* ---------- clock ---------- */
 function tickClock(){
   const now=new Date();
-  const opt={weekday:'short',day:'numeric',month:'short'};
-  const dstr=now.toLocaleDateString(S.settings.lang==='ja'?'ja-JP':'en-GB',opt);
-  const tstr=now.toLocaleTimeString(S.settings.lang==='ja'?'ja-JP':'en-GB',{hour:'2-digit',minute:'2-digit'});
-  const el=$('#datetime'); if(el) el.textContent=`${dstr} · ${tstr}`;
+  const dstr=now.toLocaleDateString(ja()?'ja-JP':'en-GB',{weekday:'short',day:'numeric',month:'short'});
+  const tstr=now.toLocaleTimeString(ja()?'ja-JP':'en-GB',{hour:'2-digit',minute:'2-digit'});
+  const el=$('#datetime'); if(el) el.textContent=`${dstr} · ${tstr} ·`;
 }
 
 /* ---------- tabs ---------- */
 function switchTab(tab){
+  if(!RENDER[tab]) tab='list';
   $$('.view').forEach(v=>v.classList.remove('active'));
   $('#view-'+tab).classList.add('active');
   $$('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
-  $('#viewTitle').textContent=tab==='sched'?'Schedule':T({list:'titleList',plan:'titlePlan',meals:'titleMeals',set:'titleSet'}[tab]);
-  if(tab==='list')renderList(); if(tab==='plan')renderPlan(); if(tab==='meals')renderMeals(); if(tab==='sched')renderSchedule(); if(tab==='set')renderSettings();
+  $('#viewTitle').textContent=T(tab);
+  RENDER[tab]();
   window.scrollTo(0,0);
 }
 
 /* ---------- wire ---------- */
 function bind(){
   $$('nav.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
-  $('#addBtn').onclick=()=>{const v=$('#addInput').value; if(v.trim()){addItem(v); $('#addInput').value=''; renderList(); $('#addInput').focus();}};
-  $('#addInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); $('#addBtn').click();}});
-  // A deliberate mid-shop toggle beats the remembered value.
-  $('#aisleSw').onclick=()=>{S.settings.aisle=!S.settings.aisle; if(S.session) delete S.session.prevAisle; save(); renderList();};
-  $('#aisleSw').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); $('#aisleSw').click();}});
-  $('#freqBtn').onclick=openFreq;
-  $('#checkoutBtn').onclick=()=>{ if(!S.session||!S.session.active){ S.session={active:true,type:S.settings.aisle?'weekly':'quick',startedAt:Date.now(),prevAisle:S.settings.aisle}; save(); } confirmCheckout(); };
-  $('#buildListBtn').onclick=buildListFromPlan;
+  const add=()=>{ const v=$('#addInput').value; const n=addTyped(v); if(n){ $('#addInput').value=''; renderList(); if(n>1) toast(tr(`Added ${n} items`,`${n}個 追加`)); } $('#addInput').focus(); };
+  $('#addBtn').onclick=add;
+  $('#addInput').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+  $('#receiptBtn').onclick=()=>openReceipt();
+  $('#planAddBtn').onclick=openPlanAdd;
   $('#newMealBtn').onclick=()=>openMealEdit(null);
-  $('#addAisleBtn').onclick=addAisle;
-  $('#langSel').onchange=e=>{S.settings.lang=e.target.value; save(); applyLang(); switchTab('set');};
-  $('#curSel').onchange=e=>{S.settings.currency=e.target.value; save(); renderSettings();};
-  $('#storeInp').onchange=e=>{S.settings.store=e.target.value.trim(); save();};
-  $('#budgetInp').onchange=e=>{S.settings.monthlyBudget=Math.max(0,Math.round(parseFloat(e.target.value)||0)); save();};
-  $('#shareSetupBtn').onclick=()=>openShareSetup();
-  $('#undoJoinBtn').onclick=()=>{
-    const ja=S.settings.lang==='ja';
-    let raw=null; try{ raw=localStorage.getItem(LS_KEY+'_prejoin'); }catch(e){}
-    if(!raw){ toast(ja?'元に戻せるデータがありません':'Nothing to undo'); return; }
-    if(!confirm(ja?'参加する前の状態にこの端末を戻しますか？共有コードはそのままです。'
-                  :'Restore this phone to how it was before the last join? The share code stays as it is.')) return;
-    try{
-      const prevState=JSON.parse(raw), key=S.settings.shareKey, role=ROLE;
-      S=prevState; normalizeState(); S.settings.shareKey=key; ROLE=role;
-      try{ localStorage.removeItem(LS_KEY+'_prejoin'); }catch(e){}
-      save(); applyLang(); switchTab('list'); toast(ja?'元に戻しました':'Restored');
-    }catch(e){ toast(ja?'戻せませんでした':'Could not restore'); }
-  };
-  $('#reloadBtn').onclick=async()=>{if(!canSync()){openShareSetup(); return;} const r=await cloudPull(); if(r){const role=ROLE; S=r; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list'); toast(S.settings.lang==='ja'?'読み込みました':'Reloaded');} else toast('Nothing in cloud');};
-  $('#resetBtn').onclick=()=>{if(confirm('Reset everything on this device?')){S=blank(); save(); applyLang(); switchTab('list');}};
 }
+
+/* ---------- load / migrate ---------- */
 function normalizeState(){
   const d=blank(), prev=S||{};
-  // Object.assign(d, prev) makes d and S THE SAME OBJECT, which turned the settings
-  // line below into a self-assign - every new default was silently dropped, which is
-  // why weekBudget and members each needed their own hand-written fallback. Copy.
   S=Object.assign({},d,prev);
   S.settings=Object.assign({},d.settings,prev.settings||{});
+  if(!S.settings._ts||typeof S.settings._ts!=='object') S.settings._ts={};
+  if(!Array.isArray(S.settings.shops)||!S.settings.shops.length) S.settings.shops=DEFAULT_SHOPS.slice();
+  if(!Array.isArray(S.settings.members)||!S.settings.members.length) S.settings.members=[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}];
   if(!Array.isArray(S.cats)||!S.cats.length) S.cats=DEFAULT_CATS.map(c=>({...c}));
-  // ensure default cats exist
   DEFAULT_CATS.forEach(dc=>{ if(!S.cats.find(c=>c.id===dc.id)) S.cats.push({...dc}); });
   if(!Array.isArray(S.catOrder)||!S.catOrder.length) S.catOrder=S.cats.map(c=>c.id);
+  S.catOrder=S.catOrder.filter((id,i,a)=>a.indexOf(id)===i&&S.cats.some(c=>c.id===id));
   S.cats.forEach(c=>{ if(!S.catOrder.includes(c.id)) S.catOrder.push(c.id); });
-  S.list=S.list||[]; S.catalog=S.catalog||{}; S.meals=S.meals||{}; S.plan=S.plan||{}; S.overrides=S.overrides||{};
-  S.requests=S.requests||[]; S.spend=S.spend||[]; if(S.session===undefined) S.session=null;
-  if(!S.tombs||typeof S.tombs!=='object') S.tombs={};
-  if(!Array.isArray(S.settings.members)||!S.settings.members.length)
-    S.settings.members=[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}];
-  // Schedule: weekly template + per-week overrides. Migrate anything missing/malformed to safe defaults.
-  if(!S.schedule||typeof S.schedule!=='object') S.schedule=blankSchedule();
-  if(!S.schedule.template||typeof S.schedule.template!=='object') S.schedule.template={};
-  SCHED_DAYS.forEach(d=>{ const t=S.schedule.template[d]; if(!t||typeof t!=='object') S.schedule.template[d]=blankScheduleDay();
-    else { if(!Array.isArray(t.status)) t.status=[]; if(typeof t.bento!=='boolean') t.bento=!!t.bento; if(typeof t.homeTime!=='string') t.homeTime=''; } });
-  if(!S.schedule.weeks||typeof S.schedule.weeks!=='object') S.schedule.weeks={};
-  Object.keys(S.schedule.weeks).forEach(wk=>{
-    const wobj=S.schedule.weeks[wk]; if(!wobj||typeof wobj!=='object'){ delete S.schedule.weeks[wk]; return; }
-    Object.keys(wobj).forEach(d=>{ if(!SCHED_DAYS.includes(d)){ delete wobj[d]; return; } const t=wobj[d];
-      if(!t||typeof t!=='object'){ delete wobj[d]; return; }
-      if(!Array.isArray(t.status)) t.status=[]; if(typeof t.bento!=='boolean') t.bento=!!t.bento; if(typeof t.homeTime!=='string') t.homeTime=''; });
-  });
-  S.list.forEach(it=>{ if(!it.cat)it.cat=categorize(it.name); if(!it.unit)it.unit=guessUnit(it.name); });
-  // re-file anything stuck in 'other' that the dictionary can now place (e.g. emojis added before this was supported).
-  // categorize() returns any manual override first, so deliberate corrections are never touched.
+  ['list','requests','spend','planned'].forEach(k=>{ if(!Array.isArray(S[k])) S[k]=[]; });
+  ['catalog','meals','overrides','tombs','migrations'].forEach(k=>{ if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k])) S[k]={}; });
+  S.list=S.list.filter(it=>it&&it.id&&it.name);
+  S.list.forEach(it=>{ if(!it.cat) it.cat=categorize(it.name); if(!it.unit) it.unit=guessUnit(it.name); if(!(+it.qty>0)) it.qty=1; });
+  S.spend=S.spend.filter(x=>x&&typeof x.at==='number'&&isFinite(+x.total));
+  S.spend.forEach(x=>{ if(!x.id) x.id=spendId(x); });
+  runMigrations();
+  // fields from v5 that nothing reads any more
+  delete S.session; delete S.schedule; delete S.plan;
+  ['aisle','weekBudget','store'].forEach(k=>delete S.settings[k]);
+  // re-file anything stuck in 'other' that the dictionary can now place (manual choices win)
   S.list.forEach(it=>{ if(it.cat==='other'){ const c=categorize(it.name); if(c!=='other') it.cat=c; } });
-  Object.values(S.catalog).forEach(c=>{ if(c.cat==='other'){ const nc=categorize(c.name); if(nc!=='other') c.cat=nc; } });
+  Object.values(S.catalog).forEach(c=>{ if(c&&c.cat==='other'){ const nc=categorize(c.name); if(nc!=='other') c.cat=nc; } });
   pruneState();
 }
-/* Nothing here used to be cleaned up, so plan days, answered requests and their
-   base64 photos accumulated forever - in localStorage and in every cloud push. */
+/* One-off v6 changes. Each runs once per household: the flag syncs (merged as a union). */
+function runMigrations(){
+  const M=S.migrations;
+  if(!M.v6plan){
+    // v5 planned meals on dates; keep anything from this week on, as undated plans
+    const today=isoDay(mondayOf(new Date()));
+    const p=(S.plan&&typeof S.plan==='object')?S.plan:{};
+    Object.keys(p).filter(k=>k>=today).sort().forEach(k=>(Array.isArray(p[k])?p[k]:[]).forEach(e=>{
+      if(e&&e.type==='meal'&&e.mealId&&S.meals[e.mealId]&&!S.planned.some(x=>x.mealId===e.mealId))
+        S.planned.push({id:uid(),mealId:e.mealId,name:e.name||S.meals[e.mealId].name,at:Date.now(),listedAt:0}); }));
+    M.v6plan=Date.now();
+  }
+  if(!M.v6aisles){
+    // 'Other' belongs at the end (a custom aisle had been added after it)
+    S.catOrder=S.catOrder.filter(id=>id!=='other').concat(['other']); S.aislesAt=Date.now();
+    M.v6aisles=Date.now();
+  }
+  if(!M.v6items){ tidyCatalog(); M.v6items=Date.now(); }
+}
+/* The saved-items clean-up Noah approved on 2026-11-30: merge duplicates, drop junk,
+   and move things that were filed in the wrong aisle. Only touches keys that exist. */
+function tidyCatalog(){
+  const C=S.catalog;
+  const mergeInto=(from,to,name)=>{
+    const a=C[from]; if(!a) return;
+    const b=C[to]||(C[to]={name:name||a.name,cat:a.cat,unit:a.unit||'each',fav:false,count:0});
+    if(name) b.name=name;
+    b.count=(b.count||0)+(a.count||0); b.fav=!!(a.fav||b.fav);
+    delete C[from]; tomb('cat:'+from); delete S.overrides[from];
+  };
+  mergeInto('🍄','shimeji 🍄'); mergeInto('🍄(shimeji)','shimeji 🍄');
+  mergeInto('magic salt 🧄','magic salt');
+  mergeInto('🍞','bread');
+  mergeInto('all bran','all bran flakes');
+  mergeInto('冷凍春巻','frozen spring rolls');
+  mergeInto('冷凍カレーコロッケ','frozen 🍛コロッケ');
+  mergeInto('タケノコ','bamboo shoots');
+  mergeInto('メンチ x2','メンチ');
+  mergeInto('🥕🥕','🥕');
+  ['hi','mint'].forEach(k=>{ if(C[k]){ delete C[k]; tomb('cat:'+k); delete S.overrides[k]; } });
+  const recat={'水切りネット':'household','yakult':'dairy','ピルクル':'dairy','kimchi':'tofu','pickles':'tofu',
+    'wakame':'grocery','mochimugi':'grocery','mustard':'seasoning','all bran flakes':'grocery','lunch pack':'bakery',
+    'シャウエッセン':'meat','かき揚げ':'deli','メンチ':'deli','bamboo shoots':'produce','甜麺醤':'seasoning',
+    'magic salt':'seasoning','udon soup':'seasoning'};
+  Object.entries(recat).forEach(([k,cat])=>{ if(C[k]&&S.cats.some(c=>c.id===cat)){ C[k].cat=cat; S.overrides[k]=cat; } });
+  if(C['水切りネット']) C['水切りネット'].unit='pack';
+  // prices are no longer used anywhere
+  Object.values(C).forEach(c=>{ if(c){ delete c.price; delete c.lastPrice; } });
+}
 function pruneState(){
   const now=Date.now(), day=864e5;
-  const daysAgo=k=>iso(new Date(now-k*day));
-  // tombstones only need to outlive the other phone catching up
-  Object.keys(S.tombs).forEach(id=>{ if(!(S.tombs[id]>now-14*day)) delete S.tombs[id]; });
-  // planned days older than a fortnight
-  Object.keys(S.plan).forEach(k=>{ if(/^\d{4}-\d{2}-\d{2}$/.test(k)){ if(k<daysAgo(14)) delete S.plan[k]; } else delete S.plan[k]; });
-  // answered requests: photo dropped after a day, entry after a week, hard cap 50
+  Object.keys(S.tombs).forEach(id=>{ if(!(S.tombs[id]>now-30*day)) delete S.tombs[id]; });
+  // plans: gone 10 days after their ingredients went on the list, or after 3 weeks
+  S.planned=S.planned.filter(p=>p&&p.id&&(p.listedAt?p.listedAt>now-10*day:(p.at||0)>now-21*day));
   const phCut=now-day, rCut=now-7*day;
   S.requests=S.requests.filter(r=>r&&typeof r==='object'&&(r.status==='pending'||(r.at||0)>rCut)).slice(-50);
   S.requests.forEach(r=>{ if(r.status!=='pending'&&r.photo&&(r.at||0)<phCut) r.photo=''; });
-  // week overrides for weeks that have been and gone
-  const wkCut=weekKey(new Date(now-21*day));
-  Object.keys(S.schedule.weeks).forEach(wk=>{ if(wk<wkCut) delete S.schedule.weeks[wk]; });
-  // spend entries older than a year are not used by any view
-  S.spend=S.spend.filter(x=>x&&typeof x.at==='number'&&x.at>now-365*day);
+  S.spend=S.spend.filter(x=>x.at>now-400*day);
 }
 
 /* ---------- boot ---------- */
 async function boot(){
   S=loadLocal()||blank(); normalizeState();
-  ROLE=localStorage.getItem(ROLE_KEY)||'';
+  try{ ROLE=localStorage.getItem(ROLE_KEY)||''; }catch(e){ ROLE=''; }
   applyLang(); bind(); tickClock(); clockTimer=setInterval(tickClock,30000);
-  switchTab('list'); setSync('saving');
-  // Ask for a share code when there is not a usable one (first run, or an old published code).
+  switchTab('list'); setSync(canSync()?'saving':'nokey');
   const askShare=()=>{ if(needsShareSetup()) setTimeout(()=>openShareSetup(),320); };
-  if(!ROLE){ // first run: ask who's using this phone, then the share code
-    setTimeout(()=>openModal(`<h2>👋 ${S.settings.lang==='ja'?'はじめまして！':'Welcome!'}</h2>
-      <p class="sub" style="margin:0 2px 10px;">${S.settings.lang==='ja'?'この端末を使うのは誰ですか？':"Who's using this phone?"}</p>
+  if(!ROLE){
+    setTimeout(()=>openModal(`<h2>👋 ${tr('Welcome!','はじめまして！')}</h2>
+      <p class="sub" style="margin:0 2px 12px;">${tr("Who's using this phone?",'この端末を使うのは誰ですか？')}</p>
       <div class="role-pick" id="boot_role"></div>`,()=>{
-      (S.settings.members||[]).forEach(mem=>{const bb=document.createElement('button'); bb.textContent=(mem.role==='primary'?'👑 ':'')+mem.name; bb.onclick=()=>{ROLE=mem.name; localStorage.setItem(ROLE_KEY,ROLE); closeModal(); renderList(); askShare();}; $('#boot_role').appendChild(bb);});
+      (S.settings.members||[]).forEach(mem=>{ const bb=document.createElement('button'); bb.textContent=(mem.role==='primary'?'👑 ':'')+mem.name;
+        bb.onclick=()=>{ ROLE=mem.name; try{localStorage.setItem(ROLE_KEY,ROLE);}catch(e){} closeModal(); renderList(); askShare(); }; $('#boot_role').appendChild(bb); });
     },true),400);
   } else askShare();
   if(canSync()){
     const remote=await cloudPull();
-    if(remote&&(remote.updatedAt||0)>(S.updatedAt||0)){const role=ROLE; S=remote; normalizeState(); ROLE=role; try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){} applyLang(); switchTab('list');}
-    setSync('ok'); cloudPush();
-    startPolling();
+    // merge, never replace: v5 swapped in the cloud copy wholesale here, which threw
+    // away anything this phone changed while offline
+    if(remote){ adopt(mergeState(S,remote)); applyLang(); rerenderActive(); setSync('ok'); } else setSync('err');
+    save(); startPolling();
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden) syncNow(); });
     window.addEventListener('focus',syncNow);
     window.addEventListener('online',syncNow);

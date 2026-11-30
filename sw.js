@@ -1,7 +1,7 @@
-/* Sour Tomato Girl — PWA service worker, offline-first shell cache */
+/* Food Shopping — PWA service worker, offline-first shell cache */
 // Bump CACHE whenever a cache-first asset (manifest, icons) changes, otherwise an
 // installed phone keeps serving the old copy forever.
-const CACHE = 'sourtomato-v5';
+const CACHE = 'foodshop-v6';
 const ASSETS = [
   './',
   './index.html',

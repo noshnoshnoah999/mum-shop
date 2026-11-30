@@ -1,16 +1,33 @@
-# Sour Tomato Girl — Handoff Document
+# Food Shopping — Handoff Document
 
-*Last updated: 2026-08-23 · v5*
+*Last updated: 2026-11-30 · v6*
 
-*(Renamed from "Supermarket Shopping" in v5. Same repo, same URL.)*
+*(Was "Sour Tomato Girl" in v5, "Supermarket Shopping" before that. Same repo, same URL.
+The version stamp at the bottom of Settings reads `Food Shopping · v6` — that is how to
+confirm a deploy reached a phone.)*
 
 ---
 
-## What this app is
+## Why v6 exists
 
-A PWA (Progressive Web App) built for Noah's mum to manage a shared family supermarket list. Noah (on his iPhone) can add items and send family requests with photos. Mum (on her iPhone) sees everything in real time and can tick off items as she shops. State is shared via Supabase, with a local-first fallback.
+Mum stopped using the app ("no time"). Noah talked it through with her on 2026-11-30.
+What she said, and what changed because of it:
 
-**Live URL:** `https://noshnoshnoah999.github.io/mum-shop/`
+| Mum said | v6 change |
+|---|---|
+| Typing prices for each item is a hassle; she knows roughly what things cost | **No per-item prices anywhere.** No price buttons, no "how much was it?" pop-ups, no estimated total. |
+| She wants to see "¥4,000 left this week" go down after each shop, and what's left in the month | **Budget tab** + a strip on the List. Spending comes **only from receipt totals**. |
+| She photographs receipts to remember spend; wants the app to read them | **🧾 Receipt** button on every screen. Photo → Claude reads the 合計 → she checks it → Save (locked for 3.5 s). Typing works too. |
+| She shops at ヤオコー and 肉匠かみむら | Each receipt is tagged with the shop; Budget shows per-shop totals. |
+| She plans "karaage, Bolognese… sometime next week", never a day | **Plan** is an undated list. A meal goes onto the list in one step. |
+| Consommé isn't bought every week | Ingredient picker: untick what you have. Unticks are remembered per meal. |
+| She writes "chicken thigh (karaage)", "onion ×2" for two dishes | List rows show what each item is for: *Onion ×2 · Bolognese · Hamburg*. |
+| Shopping mode was messy | No start step. Tick → progress bar → one **Done shopping** button. |
+| Grey text was unreadable ("Your list is empty…", "Sort by aisle…") | All text colours checked for contrast. Muted text went from 2.99:1 to 6.81:1. |
+| She doesn't use the Schedule tab | Removed; Budget took its place. |
+
+Also in v6: rename, saved-items clean-up, drag-to-reorder aisles, share code hidden behind
+**Show**, several sync bugs fixed (below), and the Supabase INSERT hole closed.
 
 ---
 
@@ -18,170 +35,151 @@ A PWA (Progressive Web App) built for Noah's mum to manage a shared family super
 
 | Layer | Detail |
 |---|---|
-| Frontend | Vanilla JS + HTML + CSS, **single file** (`index.html`) — no build step, no framework |
-| Hosting | GitHub Pages (`noshnoshnoah999/mum-shop` repo) |
-| Sync | Supabase REST API (shared project `epaiazxcdcseijkhrncm`, table `shop_data`) |
-| Offline | Service worker (`sw.js`) — network-first for HTML/JS, cache fallback |
-| State | `localStorage('shopping_state_v1')` as primary store; Supabase as cloud mirror |
-| Identity | `localStorage('shop_role')` — per-device, not synced (`'primary'` = Mum, `'secondary'` = Noah) |
-| Access control | Household **share code** — generated per household, never in source. See *Share code & threat model* below. |
-
-Architecture deliberately mirrors **Nudge** (same repo, same Supabase project). No npm, no bundler.
-
----
+| Frontend | Vanilla JS + HTML + CSS, **single file** (`index.html`) — no build step |
+| Hosting | GitHub Pages (`noshnoshnoah999/mum-shop`) |
+| Sync | Supabase REST (project `epaiazxcdcseijkhrncm` = the StudyTracker project, table `shop_data`) |
+| Receipt reading | Supabase Edge Function `read-receipt` → Claude API (`claude-sonnet-5-5`) |
+| Offline | `sw.js` — network-first for the page, cache fallback. Cache name `foodshop-v6`. |
+| State | `localStorage('shopping_state_v1')` is the source of truth; Supabase is the shared mirror |
+| Identity | `localStorage('shop_role')` per device (`Mum` = primary, `Noah` = secondary) |
 
 ## File map
 
 ```
 mum-shop/
-├── index.html          ← entire app (CSS + HTML + JS, ~1500 lines)
-├── manifest.json       ← PWA manifest (name, icons, theme colour)
-├── sw.js               ← service worker (network-first, cache fallback)
-├── make_icons.py       ← regenerates PNG icons (requires Pillow)
-├── supabase_setup.sql  ← run once in Supabase SQL editor to create shop_data table
-├── icon-*.png          ← generated icons (192, 512, maskable-512, 180, 1024)
-└── HANDOFF.md          ← this file
+├── index.html                         ← the whole app
+├── manifest.json                      ← name "Food Shopping", home-screen label "Shopping"
+├── sw.js                              ← service worker
+├── make_icons.py                      ← regenerates icons (Pillow)
+├── supabase_setup.sql                 ← fresh install only
+├── supabase_v6_upgrade.sql            ← RUN ONCE for v6 (see below)
+├── supabase_rotate_cleanup.sql        ← historical (Aug 2026 rotation)
+├── supabase/functions/read-receipt/index.ts  ← receipt-reading Edge Function
+└── HANDOFF.md, README.md
 ```
-
----
 
 ## State shape (`S`)
 
 ```js
 {
-  list: [],          // active shopping items
-  catalog: {},       // name → {name, cat, price, unit, count} — price memory
-  meals: {},         // id → {name, ings:[]} — saved meal recipes
-  plan: {},          // "YYYY-Www-1..7" → {meal:id, items:[]}
-  overrides: {},     // norm(name) → category id — manual category corrections
-  cats: [],          // array of category objects (order = aisle order)
-  catOrder: [],      // legacy ordering array
-  requests: [],      // family photo requests [{id, from, name, photo, status, note}]
-  spend: [],         // checkout history [{at, total, type}] — used for the budget graph
-  tombs: {},         // id → deletedAt — tombstones so a merge cannot resurrect a deleted item
-  session: null,     // current checkout session id
-  schedule: {        // Noah's obento/return-time/status weekly schedule for Mum
-    template: {},    // Mon..Sun → {status:[], bento:bool, homeTime:'HH:MM'} — repeats every week
-    weeks: {}         // weekKey() → {Mon:{...override...}, ...} — per-day overrides for one specific week only
-  },
-  settings: {
-    aisle: true,          // toggle: sort list by aisle
-    lang: 'en',           // 'en' | 'ja'
-    currency: '¥',
-    store: 'ヤオコー新浦安店',
-    shareKey: '',         // Supabase row key — generated per household, typed into phone 2. '' = no cloud sync
-    monthlyBudget: 0,
-    weekBudget: null,     // {week:'YYYY-MM-DD'(Mon), amount} manual override for THIS week, else null=auto
-    members: [{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}]
-  },
-  updatedAt: 0       // epoch ms — used for last-write-wins merge
+  list:      [{id, name, qty, unit, cat, checked, checkedAt, addedBy, addedAt, for:{Bolognese:1}}],
+  catalog:   { normName: {name, cat, unit, fav, count, lastAdded} },   // "saved items" — no prices
+  meals:     { id: {id, name, ings:[{name,qty}], skip:{normName:true}} },
+  planned:   [{id, mealId, name, at, listedAt}],                        // undated plan
+  overrides: { normName: catId },                                        // remembered aisle choices
+  cats, catOrder, aislesAt,                                              // aisles + their own clock
+  requests:  [...],                                                      // "Can you get this?" (Noah → Mum)
+  spend:     [{id, at, total, shop, by, src:'photo'|'typed'}],           // receipts only
+  tombs:     { id | 'cat:<key>' | 'meal:<id>': deletedAt },
+  migrations:{ v6plan, v6aisles, v6items },
+  settings:  { lang, currency, shareKey, monthlyBudget, shops, lastShop, members, _ts:{field:time} },
+  updatedAt
 }
 ```
+Removed in v6 (deleted on load): `session`, `schedule`, `plan`, `settings.aisle/weekBudget/store`,
+and `price/lastPrice` on catalog entries.
+
+## Budget maths (`budgetInfo()`)
+
+- Weeks run Monday–Sunday, **cut at the month boundary** (so 1–6 Dec 2026 is a 6-day week).
+- On the first day of each week-part:
+  `allowance = (monthly budget − spent this month before today's week) × days in this week-part ÷ days left in the month`
+- The allowance is then **fixed for that week**. Receipts lower "left this week"; they never
+  change the allowance itself. Unspent money flows into the remaining weeks automatically.
+- Example, ¥60,000 in December: 1–6 Dec gets ¥11,613. Spend ¥11,000 → ¥613 left that week.
+  7–13 Dec gets (60,000 − 11,000) × 7 ÷ 25 = ¥13,720.
+- **The v5 bug:** v5 recalculated the weekly figure after every shop while still counting the
+  current week as "to come", and the month's spend came from saved item prices (often ¥0
+  or stale). Both are gone.
+
+## Receipts
+
+`openReceipt()` → shop picker → photo (`capture="environment"`) or "Type the total".
+Photos are resized to 1568 px JPEG and sent to the Edge Function with the share code.
+The returned total fills a big number box; **Save stays disabled until a non-empty total
+has been on screen for `CONFIRM_MS` = 3500 ms** (countdown shown on the button; clearing
+the box restarts it). If reading fails for any reason, she types it — same lock.
+Receipt photos are **not stored** (they would bloat the synced row); only the total, shop,
+date and who added it. Tap a receipt on the Budget tab to edit or delete it.
+
+### Receipt reading — one-time setup (Noah)
+
+1. Make an Anthropic API key at console.anthropic.com. **Set a monthly spend limit** there
+   (e.g. $5). Cost is roughly ¥1–2 per receipt.
+2. Supabase dashboard → project `epaiazxcdcseijkhrncm` → **Edge Functions → Secrets** →
+   add `ANTHROPIC_API_KEY`. Paste the key there only — never into the app, a chat, or git.
+3. **Edge Functions → Deploy a new function → Via editor**, name it exactly `read-receipt`,
+   paste `supabase/functions/read-receipt/index.ts`, Deploy. Leave "Verify JWT" on.
+4. Run `supabase_v6_upgrade.sql` (it creates the `shop_receipt_log` table the function uses).
+
+Protection in the function: CORS limited to the GitHub Pages origin; the share code must
+match an existing household; 40 reads per household per 24 h; image size and type checked;
+Claude's answer is forced through a tool schema and range-checked; upstream errors are
+never echoed back. The function returns `{ok, total, store, date}` only.
+
+## Sync model (read before touching cloudPush / cloudPull / save)
+
+- `mergeState()` merges `list`, `requests`, `planned` by id; `spend` by id (old v5 rows get
+  a stable id `sp_<at>_<total>` via `spendId()`); `catalog` and `meals` by key with
+  tombstones (`cat:<key>`, `meal:<id>`); `migrations` as a union.
+- **Settings merge field by field** using `settings._ts`. Always write settings through
+  `setSetting(k, v)`. (v5 took the whole settings object from whichever phone saved last,
+  which could wipe Mum's budget.)
+- **Aisles carry their own clock** (`aislesAt`, set by `aislesChanged()`).
+- Boot **merges** the cloud copy instead of replacing local state (v5 replaced it, losing
+  offline edits).
+- Writes are `PATCH` on the existing row (v5 used an upsert, which needed the open INSERT
+  policy). If the row is missing, the app calls `shop_create_household()` once.
+- Polling: 5 s while anything is ticked, 20 s otherwise, plus on focus/visibility/online.
+- `rerenderActive()` never redraws while a sheet is open or a field is focused; sheets look
+  items up by id (`live()`, receipt `editId`) because a sync can swap `S` underneath them.
+
+## Saved-items clean-up (runs once, `tidyCatalog()`)
+
+Merged: 🍄 / 🍄(Shimeji) → Shimeji 🍄 · Magic salt 🧄 → Magic salt · 🍞 → Bread ·
+All Bran → All Bran Flakes · 冷凍春巻 → Frozen spring rolls · 冷凍カレーコロッケ → Frozen 🍛コロッケ ·
+タケノコ → Bamboo shoots · メンチ x2 → メンチ · 🥕🥕 → 🥕. Deleted: Hi, Mint.
+Re-filed: 水切りネット → Household, Yakult/ピルクル → Dairy, kimchi/pickles → Tofu,
+wakame/mochimugi/All Bran → Dry goods, mustard/甜麺醤/magic salt/udon soup → Seasonings,
+Lunch pack → Bakery, シャウエッセン → Meat, かき揚げ/メンチ → Deli, bamboo shoots → Fruit & Veg.
+Left alone on purpose: Chicken mince vs Chicken breast mince (different products).
+"Other" moved to the end of the aisle order.
+
+## Supabase
+
+- `supabase_v6_upgrade.sql`: drops the INSERT policy, adds `shop_create_household(p_key)`
+  (security definer; format-checked; refuses past 10 rows), a ~3 MB size cap on `data`,
+  and `shop_receipt_log` (RLS on, no policies). **Run it after both phones have opened v6**
+  — an un-updated v5 phone saves with an upsert and would fail until it reloads.
+- The anon key in `index.html` is public by design. The share code is the secret.
+
+## Deployment
+
+Commit on the Mac, push from the Mac (`cd ~/Claude/mum-shop && git push origin main`).
+Pages rebuilds in about a minute; each phone picks up v6 the next time the app is opened
+(network-first). Check Settings shows `Food Shopping · v6`.
+
+## Testing
+
+v6 was tested with a jsdom harness driving the real `index.html` (two fake phones, one
+fake cloud row, fake receipt function): 91 checks covering the migration on a copy of the
+live data, multi-add, meal picker + "for" labels, shopping flow, budget maths (short weeks,
+month change, overspend), the 3.5 s save lock, AI and fallback receipt paths, field-level
+settings merge, tombstones for items/meals/saved items/receipts, aisle-order merge, the
+missing-row create path, and the masked share code. The Edge Function had 13 checks with a
+mocked database and API. Screens were checked at iPhone size in Chromium.
+
+## Known gaps / ideas
+
+- Receipt reading needs the one-time setup above; until then the photo path says it
+  couldn't read and asks her to type.
+- Shop names are fixed in `DEFAULT_SHOPS` (+ "Other"); no Settings UI to edit them yet.
+- `requests` ("Can you get this?") is unchanged from v5.
+- Language is a synced setting, so switching one phone to 日本語 switches both.
 
 ---
 
-## Tabs
-
-| Tab | View id | What it does |
-|---|---|---|
-| List 🛒 | `#view-list` | Main shopping list + add bar + family requests + checkout |
-| Plan 📅 | `#view-plan` | Weekly meal planner + monthly budget tracker |
-| Meals 🍳 | `#view-meals` | Saved meal recipes library |
-| Schedule 📋 | `#view-sched` | Noah's weekly obento/return-time/status schedule for Mum (2026-07-07) |
-| Settings ⚙️ | `#view-set` | Language, store, currency, budget, aisle order, price list, sync |
-
----
-
-## Key features
-
-### Shopping list
-- Items grouped by aisle with a colour stripe on the left edge
-- Ticking off an item with **no saved price** opens a modal: *"How much was it?"* — saves the price to `S.catalog` so it pre-fills next time. Skip skips; Enter triggers save.
-- Ticking off an item **with a saved price** ticks off instantly (slide-out animation)
-- Undo button appears for ~5 s after a tick
-- "Frequently bought" chip shows catalog items not on the current list
-- Aisle-order toggle sorts items by `catOrder` sequence
-
-### Category / aisle system
-- 14 built-in aisles (`produce`, `fish`, `meat`, `deli`, `bakery`, `tofu`, `dairy`, `grocery`, `seasoning`, `snacks`, `drinks`, `frozen`, `household`, `other`)
-- `categorize(name)` checks in priority order:
-  1. `S.overrides[norm(name)]` — manual corrections (permanent, never overwritten)
-  2. `EMOJI_CAT` — 90+ emoji → category mappings (e.g. 🍆 → produce)
-  3. `RULES` — bilingual keyword substring matching
-  4. Falls back to `'other'`
-- On state load, `normalizeState()` re-files any `cat==='other'` items that can now be placed (without touching manual overrides)
-- Card CSS has `overflow:hidden` so the absolutely-positioned colour stripe clips to rounded corners
-
-### Price memory
-- `S.catalog[norm(name)]` stores the last known price and unit
-- `priceOf(it)` resolves: item's own price → catalog price → 0
-- `setPrice(it, val)` updates both `it.price` and `S.catalog`
-- Prices shown inline, tappable to edit
-
-### Family requests (Noah → Mum)
-- Noah sends a photo request via camera or file picker; stored in `S.requests` as base64
-- Mum sees pending requests above the list; tapping a photo opens a full-size lightbox
-- Mum can approve (adds to list) or reject (with optional note)
-- Noah sees his sent requests with live status (pending / ✓ approved / ✗ rejected + Mum's note)
-- Noah's "My requests" card has a **Clear** button that removes only his own requests
-- Request photos stored as base64 in Supabase — no separate file storage needed
-
-### Budget tracker (Plan tab)
-- Monthly budget set in Settings
-- `S.spend` array accumulates totals from each checkout session
-- "Clear spend history" button available if `S.spend` is non-empty
-- Bar chart shows spend vs budget; goes red when over
-
-### Weekly food budget (2026-07-04)
-- `monthInfo()` returns `autoWeek` = (monthly budget − month's checked-out spend) ÷ weeks left, plus `weekBudget` (the value actually shown), `weekManual` (bool), and `weeksLeft`.
-- **Manual override:** `S.settings.weekBudget = {week, amount}` where `week` is `weekKey()` (the Monday of the week, ISO date). `monthInfo()` uses the override only when `ov.week === weekKey()`, so it **auto-reverts the following week** back to `autoWeek`. Monthly totals are never affected by the override (they stay checkout-driven) — so the month self-balances off actual spend.
-- **List tab:** `renderWeekBudget()` renders a "This week's budget" card in `#weekBudgetZone` with an Edit button (`editWeekBudgetPrompt` → number input + "Reset to auto"). The card is **hidden while a shop session is active** (`S.session.active`) and returns after checkout. The Plan tab's weekly metric reads the same `mi.weekBudget`, so both stay consistent.
-- `weekKey(dt?)` helper: Monday-of-week ISO date string; self-contained (doesn't depend on `iso()`).
-
-### Meal planner (Plan tab)
-- Days Mon–Sun; each day can have a saved meal assigned
-- "Add planned meals to list" button collects all ingredients and bulk-adds to `S.list`
-
-### Schedule tab (2026-07-07)
-Lets Noah tell Mum his weekly pattern (bento days, return time, school/study/work status) so she can plan meals and shopping.
-- **Data:** `S.schedule.template` (Mon..Sun defaults) + `S.schedule.weeks[weekKey()]` (per-week overrides). `scheduleDayFor(wk, day)` resolves override-first, falls back to template. Reuses the existing `weekKey()` helper (Monday-of-week ISO date) from the budget feature, so overrides auto-scope to "this specific week" the same way the budget override does.
-- **Per-day fields:** `status` (array — multi-select of `School` / `Study at home` / `Work`, a day can have more than one), `bento` (bool), `homeTime` (string `'HH:MM'` or `''` if unset).
-- **Permissions:** `canEditSchedule()` checks whether the current device's `ROLE` (a member *name*, e.g. `'Noah'`) matches a member in `S.settings.members` with `role==='secondary'`. Only that device gets edit buttons ("Edit this day", "Reset to usual template"). Any other role — including unknown/未設定 — renders read-only. This is a safer default than the existing `isPrimary` check in `renderRequests()` (which defaults *unset* role to primary); schedule editing defaults unset/unknown to **no edit rights**.
-- **UI:** two card lists — "Weekly template" (the repeating pattern, editable by Noah) and "This week" (template + any overrides, today's card highlighted via the existing `.day.today` style, overridden days get a "CHANGED" tag). Editing opens a modal (`openScheduleEdit`) with tappable status chips, a bento toggle switch, and a time input.
-- **Migration:** `normalizeState()` adds `S.schedule` with defaults if missing entirely, and defensively coerces malformed template/override entries (non-array `status`, non-boolean `bento`, junk day keys) rather than trusting old/foreign synced state.
-- **English only** — not yet wired into the `I18N`/`data-t` system. If Mum's phone is set to Japanese, this tab's labels stay in English (was an explicit scope decision, not an oversight).
-- Tested locally via jsdom (no headless Chrome available in this sandbox) — data model, migration safety, override-resolution, edit-permission gating, and the full modal save/reset flow all verified with zero runtime JS errors before commit.
-
-### Sync
-- `save()` → writes to localStorage + queues a `cloudPush()` (600 ms debounce). A failed
-  write is no longer swallowed: it sheds old request photos, retries once, and toasts if
-  it still cannot save. The old `_bak` second copy is gone — it doubled storage use and
-  `loadLocal()` never read it.
-- `cloudPush()` is **read-modify-write**: it pulls the row, merges, then writes. Both it
-  and `cloudPull()` no-op unless `canSync()`.
-- **Polling runs whenever the app is open** — 5 s during a shop session, 20 s otherwise
-  (`pollDelay()`) — plus a `syncNow()` on `visibilitychange`, `focus` and `online`, which
-  is what actually matters on iOS. Before v5 it ran *only* during a session, so an item
-  added at home was never pulled before the next save overwrote it.
-- **Merging, not last-write-wins.** `mergeState()` takes scalars and settings from the
-  newer side, but merges the collections either person can add to independently:
-  `list` and `requests` by item `id`, `catalog` / `meals` / `overrides` / `plan` by key,
-  and `spend` by `at:total` so the same checkout is never double-counted. `S.tombs`
-  records deletions so the other phone's stale copy cannot resurrect them; tombstones
-  expire after 14 days. `sameState()` compares ignoring `updatedAt`, which is what stops
-  two phones ping-ponging pushes forever.
-- `rerenderActive()` re-renders whichever tab is open after a merge — but bails if a
-  modal is open or an input is focused, so it never yanks the screen out from under you.
-- Sync pill in header: `Synced` / `Saving…` / `Offline` / **`Sync off ▸`** (no usable code — tap it to open setup)
-
-### Pruning (`pruneState()`, runs inside `normalizeState()`)
-
-Nothing used to be cleaned up, so state grew forever — in localStorage *and* in every
-cloud push. Now: plan days older than 14 days, answered requests older than 7 days
-(photos dropped after 1 day, hard cap 50), schedule week-overrides older than 3 weeks,
-spend older than a year, tombstones older than 14 days.
-
-### Share code & threat model (2026-08-23)
+### Share code & threat model (2026-08-23, still current)
 
 The share code is the **only** thing protecting a household's row, so it must never
 appear in `index.html` — that file is served publicly by GitHub Pages, and anything
@@ -200,7 +198,7 @@ in it is readable by anyone who opens the site.
 - `normShareKey()` upper-cases and re-groups input, so a code typed in lowercase or
   without dashes still matches.
 - Joining a code that already has a row **replaces this phone's list** with the shared
-  one (confirmed first). Joining an unused code seeds a new row from local state.
+  one (confirmed first). (v6: joining a code with no row is refused; only *Create a new code* makes a row, via `shop_create_household()`.)
 - Local data is never lost by rotating: localStorage is the source of truth and
   `save()` pushes it up under the new code.
 - `<meta name="robots" content="noindex, nofollow">` keeps the site out of search results.
@@ -215,88 +213,6 @@ branches) and `openPhoto()` — a write to the row could run script in Mum's app
 
 ---
 
-## Theme (mocha / brown)
-
-CSS variables in `:root`:
-
-```css
---bg: #e8d9c8;          /* warm tan background */
---card: #f5ede0;        /* warm cream card surface */
---ink: #2c2218;         /* dark brown text */
---muted: #8a7a6a;       /* mid-brown secondary text */
---line: #d5c4ae;        /* warm dividers */
---accent: #7a5640;      /* brand mocha brown */
---accent-d: #5a3d2b;    /* darker mocha */
---accent-soft: #ddc9b0; /* mocha tint */
---coral: #c4622f;       /* warning / delete */
---warn: #f2e2d0;        /* warning background */
---gold: #bb8a1e;        /* price highlights */
-```
-
-Icons regenerated with `python3 make_icons.py` (requires `pip install Pillow`).
-
----
-
-## Supabase setup
-
-The `shop_data` table must exist in project `epaiazxcdcseijkhrncm`. Run `supabase_setup.sql` once in the Supabase SQL editor if the table doesn't exist. This is required for cross-device sync. Without it the app works locally on one device only.
-
-Schema:
-```sql
-CREATE TABLE shop_data (
-  user_key  text PRIMARY KEY,
-  data      jsonb NOT NULL,
-  updated_at timestamptz DEFAULT now()
-);
--- RLS: allow anon read/write for matching user_key
-```
-
-The anon key is baked into `index.html` — that is by design, it is a public
-identifier, not a secret. RLS is the real access control and it requires the caller
-to send a matching `x-shop-key` header, so knowing the anon key alone gets you
-nothing. The share code **is** the password, which is exactly why it is no longer in
-this repo. `supabase_rotate_cleanup.sql` deletes the old published-code row; run it
-once after both phones are on the new code.
-
----
-
-## Deployment
-
-```bash
-# Any change — just push to main:
-git add index.html          # (or manifest.json, icons, etc.)
-git commit -m "..."
-git push
-# GitHub Pages deploys automatically in ~1 min
-```
-
-The service worker caches the app shell. Users must pull-to-refresh or force-reload once to pick up a new version.
-
----
-
-## Pending / known gaps
-
-| Item | Notes |
-|---|---|
-| **Supabase table setup** | Must run `supabase_setup.sql` if starting fresh. Without it, sync returns 404. |
-| **Base64 photo storage** | Request photos are base64 inside the same JSON blob. `pruneState()` now drops them a day after a request is answered and caps requests at 50, so they no longer accumulate without bound. |
-| **RLS insert policy is open** | `supabase_setup.sql`'s insert policy checks `user_key = x-shop-key` — the caller controls both sides, so anyone with the public anon key can create arbitrary rows. Cannot read or write a real household row without its code, but it is a free-tier storage-exhaustion vector. Fix is to drop the anon insert policy and create rows by hand when rotating. **Not done yet.** |
-| **No auth** | Access control is share-code only — no accounts. Acceptable for a family app *provided the code stays off the internet*. Anyone holding it has full read/write on the row. |
-| **Manual code entry** | Rotating means typing ~24 characters into the second phone. Deliberate: a join link would put the code in a messaging app. |
-| **iOS PWA install** | Must use Safari → Share → Add to Home Screen. Chrome on iOS won't install PWAs. |
-
----
-
-## Architecture notes
-
-- **Single file** is intentional — matches Nudge's pattern. Easy to deploy, easy to read end-to-end.
-- `normalizeState()` runs on every load and is the migration layer — add new fields with defaults there.
-- `renderList()` is the main render function; it calls `renderRequests()`, `renderSessions()`, `renderDone()` etc.
-- Modal system: `openModal(html, setup, center)` + `closeModal()` — one modal at a time, stacked in `#modalRoot`.
-- i18n: `I18N` object + `T(key)` function + `data-t` attributes on static HTML elements. Language toggled in Settings.
-
-
----
 
 ## v5 — bug-fix pass (2026-08-23)
 

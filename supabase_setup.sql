@@ -1,5 +1,6 @@
 -- ============================================================
--- Shopping app — one-time Supabase setup
+-- Food Shopping app — one-time Supabase setup (fresh install)
+-- Then also run supabase_v6_upgrade.sql.
 -- Run this once in the SHARED project's SQL editor:
 --   Supabase dashboard → project epaiazxcdcseijkhrncm → SQL Editor → New query → paste → Run
 -- It creates an ISOLATED table just for the shopping app. It does
@@ -30,9 +31,9 @@ create policy "shop anon read" on public.shop_data
   for select
   using (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'));
 
-create policy "shop anon insert" on public.shop_data
-  for insert
-  with check (user_key = (current_setting('request.headers', true)::json->>'x-shop-key'));
+-- No INSERT policy on purpose (v6): the caller controls both sides of that check,
+-- so it let anyone create unlimited rows. New households are created through
+-- shop_create_household() — run supabase_v6_upgrade.sql after this file.
 
 create policy "shop anon update" on public.shop_data
   for update
