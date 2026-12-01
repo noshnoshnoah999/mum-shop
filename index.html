@@ -165,6 +165,9 @@
   .modal-bg{position:fixed; inset:0; background:rgba(30,20,10,.45); z-index:60; display:flex; align-items:flex-end; justify-content:center;}
   .modal{background:var(--card); width:100%; max-width:600px; border-radius:26px 26px 0 0; padding:22px 18px calc(22px + env(safe-area-inset-bottom)); max-height:92vh; overflow:auto; animation:rise .22s ease;}
   .modal.center{align-self:center; border-radius:26px; max-width:430px; margin:0 14px; text-align:center;}
+  .mhead{position:sticky; top:12px; height:0; z-index:5;}
+  .mclose{position:absolute; right:-6px; top:-12px; width:44px; height:44px; border-radius:50%; border:1.5px solid var(--line); background:var(--card2); color:var(--ink); font-size:26px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(60,40,20,.12);}
+  .modal h2{padding-right:46px;}
   .modal h2{margin:0 0 12px; font-size:23px; font-weight:850; letter-spacing:-.01em;}
   .modal label{display:block; font-size:15px; color:var(--muted); margin:16px 2px 7px; font-weight:800;}
   .modal input[type=text],.modal input[type=number],.modal input[type=date]{width:100%; height:52px; border:1.5px solid var(--line); border-radius:14px; padding:0 14px; font-size:18px; background:var(--card); font-weight:650;}
@@ -295,7 +298,7 @@ function blank(){
     list:[], catalog:{}, meals:{}, planned:[], overrides:{},
     cats: DEFAULT_CATS.map(c=>({...c})),
     catOrder: DEFAULT_CATS.map(c=>c.id),
-    requests:[], spend:[], tombs:{}, migrations:{},
+    requests:[], spend:[], tombs:{}, migrations:{}, periods:{},
     settings:{ lang:'en', currency:'¥', shareKey:'', monthlyBudget:0, shops:DEFAULT_SHOPS.slice(), lastShop:'',
                members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}], _ts:{} },
     updatedAt:0
@@ -421,6 +424,9 @@ function mergeState(local,remote){
   out.meals    =mergeKeyed(lose.meals,win.meals,dead,'meal:');
   out.overrides=Object.assign({},lose.overrides||{},win.overrides||{});
   out.migrations=Object.assign({},lose.migrations||{},win.migrations||{});
+  // budget periods: per period, the most recent edit wins
+  out.periods=Object.assign({},lose.periods||{});
+  Object.entries(win.periods||{}).forEach(([k,v])=>{ const o=out.periods[k]; if(!o||(+v.at||0)>=(+o.at||0)) out.periods[k]=v; });
   out.settings =mergeSettings(lose.settings,win.settings);
   // aisles (order, names, hidden) carry their own clock, so adding milk on one phone
   // cannot undo a reorder made on the other
@@ -1048,119 +1054,199 @@ function openMealEdit(id,opts={}){
 }
 
 /* ---------- BUDGET ----------
-   Spending comes ONLY from receipt totals (S.spend). v5 added up saved item prices,
-   which were often missing or out of date, so "left this month" drifted from reality.
+   Spending comes ONLY from receipt totals (S.spend).
 
-   The weekly amount: weeks run Monday-Sunday, cut at the month boundary. On the
-   first day of each week-part, the money left in the month is shared out by days:
-       allowance = (budget - spent before this week) x days in this week-part / days left in month
-   It is then FIXED for the week - shopping during the week lowers "left this week",
-   never the allowance itself. (v5 recalculated the allowance after every shop while
-   still counting the current week as "to come", so the numbers went wrong after the
-   first shop.) Money not spent rolls into the remaining weeks automatically. */
+   Mum's own schedule (her "Grocery Shopping Schedule" note, Dec 2026):
+   - a budget period runs from the Saturday after the last Friday of one month to the
+     last Friday of the next month (e.g. Sat 28 Nov - Fri 25 Dec 2026), and is named
+     by its dates only (Noah, 2026-12-01). 4 weeks, or 5 when that month has five
+     Fridays. Every row she wrote for 2026 matches this rule.
+   - weeks run Saturday to Friday.
+   - the budget is split into two pots: ヤオコー (paid with Yaoko Pay) and everything
+     else - 肉匠かみむら, Kaldi... (paid from the Sony Bank account).
+   - each week gets an equal share (pot / weeks). Money not spent does NOT carry over;
+     overspending is taken off the following week(s), never below ¥0 for a week.
+   S.periods[id] = {total, sony, start?, end?, at} - amounts (and, if they were ever
+   off, dates) for one period; later periods inherit the last amounts set. */
 const DAY=864e5;
 function startOfDay(d){ const x=new Date(d); x.setHours(0,0,0,0); return x; }
 function mondayOf(d){ const x=startOfDay(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
-function spentBetween(a,b){ return (S.spend||[]).filter(s=>s&&s.at>=+a&&s.at<+b).reduce((t,s)=>t+(+s.total||0),0); }
-function budgetInfo(now){
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return startOfDay(x); }
+function dayFromIso(s){ const [y,m,d]=String(s).split('-').map(Number); return new Date(y,m-1,d); }
+function lastFriday(y,m){ const d=new Date(y,m+1,0); while(d.getDay()!==5) d.setDate(d.getDate()-1); return startOfDay(d); }
+function rulePeriodFor(date){
+  const d=startOfDay(date); let y=d.getFullYear(), m=d.getMonth();
+  let end=lastFriday(y,m); if(d>end){ m++; if(m>11){ m=0; y++; } end=lastFriday(y,m); }
+  const pm=m===0?11:m-1, py=m===0?y-1:y;
+  const start=addDays(lastFriday(py,pm),1);
+  return {id:isoDay(start),start,end};
+}
+function withDates(p){
+  const o=S.periods&&S.periods[p.id];
+  if(o&&o.start&&o.end){ const s=dayFromIso(o.start), e=dayFromIso(o.end); if(s<=e) return Object.assign({},p,{start:s,end:e,custom:true}); }
+  return p;
+}
+function periodFor(date){
+  const d=startOfDay(date), base=rulePeriodFor(d);
+  const L=[rulePeriodFor(addDays(base.start,-1)),base,rulePeriodFor(addDays(base.end,1))].map(withDates);
+  // Edited dates win. A gap they leave is filled by stretching the neighbour that was
+  // not edited; an overlap is taken off that neighbour - so every day has one period.
+  for(let i=0;i<2;i++){
+    const a=L[i], b=L[i+1];
+    if(+addDays(a.end,1)<+b.start){ if(!b.custom) L[i+1]=Object.assign({},b,{start:addDays(a.end,1)}); else L[i]=Object.assign({},a,{end:addDays(b.start,-1)}); }
+    else if(+a.end>=+b.start){ if(b.custom&&!a.custom) L[i]=Object.assign({},a,{end:addDays(b.start,-1)}); else L[i+1]=Object.assign({},b,{start:addDays(a.end,1)}); }
+  }
+  return L.find(p=>+d>=+p.start&&+d<=+p.end)||base;
+}
+function amountsFor(id){
+  const P=S.periods||{};
+  const own=P[id]; if(own&&+own.total>0) return {total:+own.total,sony:Math.min(+own.sony||0,+own.total)};
+  const earlier=Object.keys(P).filter(k=>k<id&&+P[k].total>0).sort().pop();
+  if(earlier) return {total:+P[earlier].total,sony:Math.min(+P[earlier].sony||0,+P[earlier].total)};
+  const t=+S.settings.monthlyBudget||0; return {total:t,sony:Math.min(+S.settings.sonyBudget||0,t)};
+}
+const YAOKO_RE=/ヤオコー|やおこー|yaoko/i;
+function potOf(s){ return YAOKO_RE.test(String(s&&s.shop||''))?'yaoko':'sony'; }
+function spentIn(a,b,pot){ return (S.spend||[]).filter(s=>s&&s.at>=+a&&s.at<+b&&(pot==='total'||potOf(s)===pot)).reduce((t,s)=>t+(+s.total||0),0); }
+function periodInfo(now){
   now=now?new Date(now):new Date();
-  const budget=Math.max(0,+S.settings.monthlyBudget||0);
-  const ms=new Date(now.getFullYear(),now.getMonth(),1), me=new Date(now.getFullYear(),now.getMonth()+1,1);
-  const mon=mondayOf(now), nextMon=new Date(mon); nextMon.setDate(mon.getDate()+7);
-  const ws=mon<ms?ms:mon, we=nextMon>me?me:nextMon;
-  const days=(a,b)=>Math.round((b-a)/DAY);
-  const segDays=days(ws,we), leftDays=days(ws,me);
-  const spentBefore=spentBetween(ms,ws);
-  const allowance=budget?Math.max(0,Math.round((budget-spentBefore)*segDays/Math.max(1,leftDays))):0;
-  const spentWeek=spentBetween(ws,we), spentMonth=spentBetween(ms,me);
-  return {budget,allowance,spentWeek,leftWeek:allowance-spentWeek,spentMonth,leftMonth:budget-spentMonth,
-          weekStart:ws,weekEnd:new Date(+we-1),monthStart:ms,segDays};
+  const p=periodFor(now), a=amountsFor(p.id);
+  const days=Math.round((p.end-p.start)/DAY)+1, weeks=Math.max(1,Math.ceil(days/7));
+  const k=Math.min(weeks-1,Math.floor((startOfDay(now)-p.start)/DAY/7));
+  const wS=i=>addDays(p.start,7*i), wE=i=>{ const e=addDays(p.start,7*i+6); return e>p.end?p.end:e; };
+  const budgets={total:a.total,yaoko:a.total-a.sony,sony:a.sony};
+  const pot=key=>{
+    const budget=budgets[key], base=Math.round(budget/weeks);
+    let debt=0, allowance=base, spentWeek=0;
+    for(let i=0;i<=k;i++){
+      allowance=Math.max(0,base-debt);
+      spentWeek=spentIn(wS(i),addDays(wE(i),1),key);
+      if(i<k) debt=Math.max(0,debt-base)+Math.max(0,spentWeek-allowance);
+    }
+    const spent=spentIn(p.start,addDays(p.end,1),key);
+    return {budget,base,allowance,carried:base-allowance,spentWeek,leftWeek:allowance-spentWeek,spent,left:budget-spent};
+  };
+  return {p,weeks,week:k+1,weekStart:wS(k),weekEnd:wE(k),total:pot('total'),yaoko:pot('yaoko'),sony:pot('sony'),set:a.total>0};
 }
-/* A week cut short by the month boundary is labelled as such, so the last day of a
-   month does not read "this week: Mon 30 Nov – Mon 30 Nov". */
-function weekLeftLabel(bi){
-  if(bi.segDays>=7) return tr('left this week','今週の残り');
-  const endsMonth=bi.weekEnd.getMonth()!==new Date(+bi.weekEnd+DAY).getMonth();
-  return endsMonth?tr(`left until ${fmtDay(bi.weekEnd)}`,`${fmtDay(bi.weekEnd)}までの残り`):tr('left this week','今週の残り');
-}
-function weekRange(bi){
-  if(bi.segDays===1) return tr(`today only - last day of the month`,'今日のみ（月末）');
-  return `${fmtDay(bi.weekStart)} – ${fmtDay(bi.weekEnd)}`+(bi.segDays<7?tr(` (short week, ${bi.segDays} days)`,`（${bi.segDays}日間）`):'');
-}
+function periodName(p){ const f=d=>new Date(d).toLocaleDateString(ja()?'ja-JP':'en-GB',{day:'numeric',month:'short'}); return `${f(p.start)} – ${f(p.end)}`; }
 function fmtDay(d){ return new Date(d).toLocaleDateString(ja()?'ja-JP':'en-GB',{weekday:'short',day:'numeric',month:'short'}); }
+function potName(key){ return key==='yaoko'?tr('ヤオコー','ヤオコー'):tr('かみむら & others','かみむら・その他'); }
+function potPay(key){ return key==='yaoko'?'Yaoko Pay':tr('Sony Bank','ソニー銀行'); }
 
+const potLeft=v=>v<0?tr(`${money(-v)} over`,`${money(-v)}オーバー`):money(v);
 function renderLeftStrip(){
   const z=$('#leftZone'); z.innerHTML='';
-  const bi=budgetInfo(); if(!bi.budget) return;
+  const pi=periodInfo(); if(!pi.set) return;
   const c=document.createElement('div'); c.className='card leftstrip';
-  c.innerHTML=`<div><div class="big ${bi.leftWeek<0?'over':''}">${money(bi.leftWeek)}</div>
-      <div class="sub">${bi.leftWeek<0?tr('over budget','予算オーバー'):esc(weekLeftLabel(bi))}${bi.segDays>=7||bi.weekEnd.getMonth()===new Date(+bi.weekEnd+DAY).getMonth()?' · '+money(bi.leftMonth)+' '+tr('left this month','今月の残り'):''}</div></div>
+  const t=pi.total;
+  c.innerHTML=`<div><div class="big ${t.leftWeek<0?'over':''}">${money(t.leftWeek)}</div>
+      <div class="sub">${t.leftWeek<0?tr('over this week','今週オーバー'):tr('left this week','今週の残り')} · ${esc(potName('yaoko'))} ${potLeft(pi.yaoko.leftWeek)} · ${esc(tr('かみむら','かみむら'))} ${potLeft(pi.sony.leftWeek)}</div></div>
     <span class="go">${tr('Budget','予算')} ›</span>`;
   c.onclick=()=>switchTab('budget'); z.appendChild(c);
 }
-
+const bar=(spent,of)=>{ const pct=of>0?Math.min(100,Math.round(spent/of*100)):(spent>0?100:0); return `<div class="bar"><b class="${spent>of?'over':''}" style="width:${pct}%"></b></div>`; };
 function renderBudget(){
   const z=$('#budgetBody'); z.innerHTML='';
-  const bi=budgetInfo();
-  if(!bi.budget){
-    z.innerHTML=`<div class="card hero"><div class="lbl">${tr('Set your monthly food budget','毎月の食費の予算を決めましょう')}</div>
-      <p class="sub" style="margin:6px 0 12px;">${tr('Then you will see how much is left this week and this month, after every receipt.','レシートを入れるたびに、今週・今月の残りが分かります。')}</p>
-      <div style="display:flex;gap:10px;align-items:center;"><span style="font-weight:800;font-size:22px;">${esc(cur())}</span>
-      <input type="text" id="b_set" inputmode="numeric" placeholder="e.g. 60000" style="flex:1;min-width:0;width:100%;height:56px;font-size:22px;text-align:right;"></div>
+  const pi=periodInfo(), p=pi.p;
+  const range=`${fmtDay(p.start)} – ${fmtDay(p.end)}`;
+  if(!pi.set){
+    z.innerHTML=`<div class="card hero"><div class="lbl">${tr(`Set the budget for ${periodName(p)}`,`${periodName(p)} の予算を決めましょう`)}</div>
+      <p class="sub" style="margin:6px 0 4px;">${esc(range)} · ${tr(`${pi.weeks} weeks`,`${pi.weeks}週`)}</p>
+      <label class="sub" style="display:block;margin-top:12px;font-weight:800;">${tr('Total for the month','合計')}</label>
+      <input type="text" id="b_set" inputmode="numeric" placeholder="e.g. 60000" style="width:100%;min-width:0;height:56px;font-size:22px;text-align:right;">
+      <label class="sub" style="display:block;margin-top:12px;font-weight:800;">${tr('Of that, かみむら & other shops (Sony Bank)','うち、かみむら・その他（ソニー銀行）')}</label>
+      <input type="text" id="b_sony" inputmode="numeric" placeholder="e.g. 20000" style="width:100%;min-width:0;height:56px;font-size:22px;text-align:right;">
+      <p class="sub" id="b_rest" style="margin:10px 2px 0;"></p>
       <button class="bigbtn" id="b_save" style="margin-top:12px;">${tr('Save budget','予算を保存')}</button></div>`;
-    $('#b_save').onclick=()=>{ const v=Math.round(parseFloat(String($('#b_set').value).replace(/[^\d.]/g,''))||0); /* accepts 60,000 or ¥60000 */ if(v<=0){ toast(tr('Type an amount','金額を入れてください')); return; } setSetting('monthlyBudget',v); renderBudget(); };
-    renderReceiptList(z); return;
+    bindBudgetForm(p,null);
+    renderReceiptList(z,pi); return;
   }
-  const pctW=bi.allowance?Math.min(100,Math.round(bi.spentWeek/bi.allowance*100)):100;
-  const pctM=Math.min(100,Math.round(bi.spentMonth/bi.budget*100));
-  const overW=bi.leftWeek<0, overM=bi.leftMonth<0;
-  const monthName=new Date().toLocaleDateString(ja()?'ja-JP':'en-GB',{month:'long'});
+  const T=pi.total;
+  const potCard=key=>{ const x=pi[key];
+    return `<div class="card"><div class="lbl" style="font-weight:800;">${esc(potName(key))}<div class="sub" style="margin:0;">${esc(potPay(key))}</div></div>
+      <div class="v ${x.leftWeek<0?'over':''}">${money(x.leftWeek)}</div><div class="sub" style="margin:0;">${x.leftWeek<0?tr('over this week','今週オーバー'):tr('left this week','今週の残り')}</div>
+      <div class="sub" style="margin-top:8px;">${tr(`${money(x.left)} left of ${money(x.budget)}`,`${money(x.budget)}中 残り${money(x.left)}`)}</div>${bar(x.spent,x.budget)}</div>`; };
   z.innerHTML=`
+    <p class="hint" style="margin-top:0;"><b>${tr(`Budget ${periodName(p)}`,`予算 ${periodName(p)}`)}</b><br>${tr(`Week ${pi.week} of ${pi.weeks}`,`${pi.weeks}週中 第${pi.week}週`)} · ${esc(fmtDay(pi.weekStart))} – ${esc(fmtDay(pi.weekEnd))}</p>
     <div class="card hero">
-      <div class="lbl">${overW?tr('Over budget this week','今週は予算オーバー'):(bi.segDays>=7?tr('Left to spend this week','今週あと使えるお金'):tr('Left to spend '+weekLeftLabel(bi).replace(/^left /,''),weekLeftLabel(bi)))}</div>
-      <div class="huge ${overW?'over':''}">${money(Math.abs(bi.leftWeek))}${overW?'':''}</div>
-      <div class="of">${tr(`spent ${money(bi.spentWeek)} of ${money(bi.allowance)}`,`${money(bi.allowance)}中 ${money(bi.spentWeek)}使用`)} <br>${esc(weekRange(bi))}</div>
-      <div class="bar"><b class="${overW?'over':''}" style="width:${pctW}%"></b></div>
+      <div class="lbl">${T.leftWeek<0?tr('Over budget this week','今週は予算オーバー'):tr('Left to spend this week','今週あと使えるお金')}</div>
+      <div class="huge ${T.leftWeek<0?'over':''}">${money(Math.abs(T.leftWeek))}</div>
+      <div class="of">${tr(`spent ${money(T.spentWeek)} of ${money(T.allowance)}`,`${money(T.allowance)}中 ${money(T.spentWeek)}使用`)}${T.carried>0?`<br>${tr(`${money(T.carried)} taken off for last week's overspend`,`先週のオーバー分 ${money(T.carried)} を差し引き`)}`:''}</div>
+      ${bar(T.spentWeek,T.allowance)}
     </div>
+    <div class="two">${potCard('yaoko')}${potCard('sony')}</div>
     <div class="card hero" style="margin-top:10px;">
-      <div class="lbl">${overM?tr(`Over budget in ${monthName}`,`${monthName}は予算オーバー`):tr(`Left in ${monthName}`,`${monthName}の残り`)}</div>
-      <div class="huge ${overM?'over':''}" style="font-size:36px;">${money(Math.abs(bi.leftMonth))}</div>
-      <div class="of">${tr(`spent ${money(bi.spentMonth)} of ${money(bi.budget)}`,`${money(bi.budget)}中 ${money(bi.spentMonth)}使用`)}</div>
-      <div class="bar"><b class="${overM?'over':''}" style="width:${pctM}%"></b></div>
+      <div class="lbl">${T.left<0?tr('Over this budget','この期間は予算オーバー'):tr('Left in this budget','この期間の残り')}</div>
+      <div class="huge ${T.left<0?'over':''}" style="font-size:36px;">${money(Math.abs(T.left))}</div>
+      <div class="of">${tr(`spent ${money(T.spent)} of ${money(T.budget)} · ends ${fmtDay(p.end)}`,`${money(T.budget)}中 ${money(T.spent)}使用・${fmtDay(p.end)}まで`)}</div>
+      ${bar(T.spent,T.budget)}
     </div>
     <button class="bigbtn" id="b_rcpt" style="margin-top:14px;"><span class="ic">🧾</span>${tr('Add a receipt','レシートを入れる')}</button>
-    <p class="hint" style="margin-top:12px;">${tr("Each week gets a fair share of what's left this month. Money you don't spend carries on to the next weeks.",'毎週の金額は「今月の残り」を残りの日数で分けたものです。使わなかった分は次の週に回ります。')}</p>`;
+    <p class="hint" style="margin-top:12px;">${tr("Weeks run Saturday to Friday. Each week gets an equal share. Overspending comes off the next week's amount.",'週は土曜から金曜まで。毎週同じ金額で、使いすぎた分は翌週から引かれます。')}</p>`;
   $('#b_rcpt').onclick=()=>openReceipt();
-  renderReceiptList(z);
+  renderReceiptList(z,pi);
   const ed=document.createElement('div'); ed.className='card'; ed.style.marginTop='14px';
-  ed.innerHTML=`<div class="set-row"><span class="lbl">${tr('Monthly budget','毎月の予算')}<div class="sub">${money(bi.budget)}</div></span><button class="chip" id="b_edit">${tr('Change','変更')}</button></div>`;
+  ed.innerHTML=`<div class="set-row"><span class="lbl">${tr(`Budget ${periodName(p)}`,`予算 ${periodName(p)}`)}<div class="sub">${money(T.budget)} · ${esc(potName('yaoko'))} ${money(pi.yaoko.budget)} · ${esc(tr('かみむら','かみむら'))} ${money(pi.sony.budget)}<br>${esc(range)}${p.custom?tr(' (dates changed)','（日付変更あり）'):''}</div></span><button class="chip" id="b_edit">${tr('Edit','編集')}</button></div>`;
   z.appendChild(ed);
-  $('#b_edit').onclick=()=>{
-    openModal(`<h2>${tr('Monthly budget','毎月の予算')}</h2>
-      <input type="number" id="b_val" inputmode="numeric" value="${bi.budget}" class="total-in" style="font-size:30px !important;height:64px !important;">
-      <button class="bigbtn" id="b_ok" style="margin-top:14px;">${tr('Save','保存')}</button>`,()=>{
-      $('#b_ok').onclick=()=>{ const v=Math.max(0,Math.round(parseFloat($('#b_val').value)||0)); setSetting('monthlyBudget',v); closeModal(); renderBudget(); renderLeftStrip(); };
-    });
+  $('#b_edit').onclick=()=>openBudgetEdit(pi);
+  const n1=periodFor(addDays(p.end,1)), n2=periodFor(addDays(n1.end,1));
+  const wk=q=>Math.ceil((Math.round((q.end-q.start)/DAY)+1)/7);
+  const up=document.createElement('p'); up.className='hint'; up.style.marginTop='12px';
+  up.textContent=tr('Next: ','次：')+[n1,n2].map(q=>`${periodName(q)} (${tr(`${wk(q)} weeks`,`${wk(q)}週`)})`).join(' · ');
+  z.appendChild(up);
+}
+const numIn=v=>Math.round(parseFloat(String(v==null?'':v).replace(/[^\d.]/g,''))||0);   // accepts 60,000 or ¥60000
+function bindBudgetForm(p,pi){
+  const rest=()=>{ const t=numIn($('#b_set').value), s=numIn($('#b_sony').value);
+    $('#b_rest').textContent=t?tr(`ヤオコー (Yaoko Pay) gets the rest: ${money(Math.max(0,t-s))}`,`ヤオコー（Yaoko Pay）は残り：${money(Math.max(0,t-s))}`):''; };
+  $('#b_set').oninput=rest; $('#b_sony').oninput=rest; rest();
+  $('#b_save').onclick=()=>{
+    const t=numIn($('#b_set').value), s=numIn($('#b_sony').value);
+    if(t<=0){ toast(tr('Type the total','合計を入れてください')); return; }
+    if(s>t){ toast(tr('かみむら can’t be more than the total','かみむらが合計を超えています')); return; }
+    const o=Object.assign({},(S.periods||{})[p.id]||{},{total:t,sony:s,at:Date.now()});
+    const ds=$('#b_start'), de=$('#b_end');
+    if(ds&&de){
+      const rule=rulePeriodFor(addDays(dayFromIso(p.id),3));
+      const s1=ds.value, e1=de.value;
+      if(!s1||!e1||s1>e1){ toast(tr('Check the dates','日付を確認してください')); return; }
+      const len=Math.round((dayFromIso(e1)-dayFromIso(s1))/DAY)+1;
+      if(len<7||len>49){ toast(tr('A budget period should be 1 to 7 weeks','期間は1〜7週にしてください')); return; }
+      if(s1===isoDay(rule.start)&&e1===isoDay(rule.end)){ delete o.start; delete o.end; } else { o.start=s1; o.end=e1; }
+    }
+    S.periods=S.periods||{}; S.periods[p.id]=o;
+    setSetting('monthlyBudget',t,true); setSetting('sonyBudget',s,true);   // later periods start from these
+    save(); closeModal(); renderBudget(); renderLeftStrip(); toast(tr('Budget saved','予算を保存しました'));
   };
 }
-function renderReceiptList(z){
-  const ms=new Date(); ms.setDate(1); ms.setHours(0,0,0,0);
-  const prev=new Date(ms); prev.setMonth(prev.getMonth()-1);
-  const rows=(S.spend||[]).filter(s=>s&&s.at>=+prev).sort((a,b)=>b.at-a.at);
+function openBudgetEdit(pi){
+  const p=pi.p, rule=rulePeriodFor(addDays(dayFromIso(p.id),3));
+  openModal(`<h2>${tr(`Budget ${periodName(p)}`,`予算 ${periodName(p)}`)}</h2>
+    <label>${tr('Total for the month','合計')} (${esc(cur())})</label>
+    <input type="text" id="b_set" inputmode="numeric" value="${pi.total.budget}">
+    <label>${tr('Of that, かみむら & other shops (Sony Bank)','うち、かみむら・その他（ソニー銀行）')}</label>
+    <input type="text" id="b_sony" inputmode="numeric" value="${pi.sony.budget}">
+    <p class="sub" id="b_rest" style="margin:10px 2px 0;"></p>
+    <label>${tr('First day (Saturday)','開始日（土曜）')}</label><input type="date" id="b_start" value="${isoDay(p.start)}">
+    <label>${tr('Last day (Friday)','最終日（金曜）')}</label><input type="date" id="b_end" value="${isoDay(p.end)}">
+    ${p.custom?`<button class="linkbtn" id="b_resetdates">${tr(`Back to the usual dates (${fmtDay(rule.start)} – ${fmtDay(rule.end)})`,`いつもの日付に戻す（${fmtDay(rule.start)}〜${fmtDay(rule.end)}）`)}</button>`:''}
+    <p class="sub" style="margin:8px 2px 0;">${tr('Changes apply to this budget. Later months start from these amounts.','この期間に適用されます。次の月からもこの金額が使われます。')}</p>
+    <button class="bigbtn" id="b_save" style="margin-top:16px;">${tr('Save','保存')}</button>`,()=>{
+    bindBudgetForm(p,pi);
+    const rd=$('#b_resetdates'); if(rd) rd.onclick=()=>{ $('#b_start').value=isoDay(rule.start); $('#b_end').value=isoDay(rule.end); };
+  });
+}
+function renderReceiptList(z,pi){
+  const p=pi.p, prev=periodFor(addDays(p.start,-1));
+  const rows=(S.spend||[]).filter(s=>s&&s.at>=+prev.start).sort((a,b)=>b.at-a.at);
   const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Receipts','レシート'); z.appendChild(t);
-  // per-shop totals this month
-  const thisM=rows.filter(s=>s.at>=+ms);
-  if(thisM.length){
-    const by={}; thisM.forEach(s=>{ const k=s.shop||tr('Other','その他'); by[k]=(by[k]||0)+(+s.total||0); });
-    const p=document.createElement('p'); p.className='hint'; p.style.marginTop='-4px';
-    p.textContent=tr('This month: ','今月：')+Object.entries(by).map(([k,v])=>`${k} ${money(v)}`).join(' · ');
-    z.appendChild(p);
-  }
   const card=document.createElement('div'); card.className='card';
   if(!rows.length){ card.innerHTML=`<div class="empty" style="padding:26px;">${tr('No receipts yet. Tap the 🧾 Receipt button after shopping.','まだレシートがありません。買い物のあと🧾ボタンを押してください。')}</div>`; }
+  let shownPrev=false;
   rows.forEach(s=>{
+    if(!shownPrev&&s.at<+p.start){ shownPrev=true; const h=document.createElement('div'); h.className='set-row'; h.innerHTML=`<span class="sub" style="font-weight:800;">${tr(`Budget ${periodName(prev)}`,`予算 ${periodName(prev)}`)}</span>`; card.appendChild(h); }
     const r=document.createElement('div'); r.className='rcpt';
-    r.innerHTML=`<div class="when">${esc(fmtDay(s.at))}<small>${esc(s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他')))}${s.by?' · '+esc(s.by):''}</small></div><div class="amt">${money(s.total)}</div>`;
+    r.innerHTML=`<div class="when">${esc(fmtDay(s.at))}<small>${esc(s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他')))} · ${esc(potPay(potOf(s)))}${s.by?' · '+esc(s.by):''}</small></div><div class="amt">${money(s.total)}</div>`;
     r.onclick=()=>openReceipt(s); card.appendChild(r);
   });
   z.appendChild(card);
@@ -1206,8 +1292,13 @@ function matchShop(name){
 const isoDay=d=>{ const x=new Date(d); const z=new Date(x.getTime()-x.getTimezoneOffset()*6e4); return z.toISOString().slice(0,10); };
 
 function openReceipt(existing){
-  const shops=(S.settings.shops||DEFAULT_SHOPS).concat([tr('Other','その他')]);
-  const st={shop:existing?(existing.shop||shops[shops.length-1]):(S.settings.lastShop&&shops.includes(S.settings.lastShop)?S.settings.lastShop:shops[0]),
+  // anything that is not ヤオコー is paid from the Sony Bank pot (かみむら, Kaldi, ...)
+  const OTHER=tr('Other','その他');
+  const named=(S.settings.shops||DEFAULT_SHOPS);
+  const shops=named.concat([OTHER]);
+  const pickShop=name=>named.includes(name)?name:OTHER;
+  const st={shop:existing?pickShop(existing.shop||''):(S.settings.lastShop&&named.includes(S.settings.lastShop)?S.settings.lastShop:shops[0]),
+            other:existing&&!named.includes(existing.shop||'')&&existing.shop&&existing.shop!=='Other'&&existing.shop!=='その他'?existing.shop:'',
             total:existing?String(existing.total):'', day:isoDay(existing?existing.at:Date.now()),
             src:existing?(existing.src||'typed'):'', photo:'', stage:existing?'confirm':'start', note:'', shownAt:0};
   const editId=existing?spendId(existing):'';
@@ -1215,11 +1306,13 @@ function openReceipt(existing){
   const stop=()=>{ if(ticker){ clearInterval(ticker); ticker=null; } };
   const draw=()=>{
     stop();
-    const shopSeg=`<label>${tr('Which shop?','どのお店？')}</label><div class="seg" id="r_shop">${shops.map(s=>`<button class="${s===st.shop?'on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>`;
+    const shopSeg=`<label>${tr('Which shop?','どのお店？')}</label><div class="seg" id="r_shop">${shops.map(s=>`<button class="${s===st.shop?'on':''}" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <div id="r_otherwrap" class="${st.shop===OTHER?'':'hidden'}"><input type="text" id="r_other" value="${esc(st.other)}" placeholder="${tr('Shop name (optional) e.g. カルディ','店名（任意）例：カルディ')}" style="margin-top:8px;"></div>
+      <p class="sub" id="r_pot" style="margin:6px 2px 0;">${tr('Paid from: ','支払い：')}${esc(st.shop===shops[0]?potPay('yaoko'):potPay('sony'))}</p>`;
     let inner='';
     if(st.stage==='start'){
       inner=`${shopSeg}
-        <label class="bigbtn" style="margin-top:20px;color:#fff;font-size:18px;"><span class="ic">📷</span>${tr('Take a photo of the receipt','レシートを撮る')}
+        <label class="bigbtn" style="display:flex;align-items:center;justify-content:center;margin:20px 0 0;color:#fff;font-size:18px;"><span class="ic">📷</span>${tr('Take a photo of the receipt','レシートを撮る')}
           <input type="file" accept="image/*" capture="environment" id="r_file" style="display:none;"></label>
         <button class="bigbtn ghost" id="r_type" style="margin-top:10px;">⌨️ ${tr('Type the total instead','合計を手で入力')}</button>`;
     } else if(st.stage==='reading'){
@@ -1236,7 +1329,10 @@ function openReceipt(existing){
         ${existing?`<button class="bigbtn danger" id="r_del" style="margin-top:10px;">${tr('Delete this receipt','このレシートを削除')}</button>`:''}`;
     }
     openModal(`<h2>${existing?tr('Edit receipt','レシートを編集'):tr('Add a receipt','レシートを入れる')}</h2>${inner}`,()=>{
-      $$('#r_shop button').forEach(b=>b.onclick=()=>{ st.shop=b.getAttribute('data-s'); $$('#r_shop button').forEach(x=>x.classList.toggle('on',x===b)); });
+      $$('#r_shop button').forEach(b=>b.onclick=()=>{ st.shop=b.getAttribute('data-s'); $$('#r_shop button').forEach(x=>x.classList.toggle('on',x===b));
+        const ow=$('#r_otherwrap'); if(ow) ow.classList.toggle('hidden',st.shop!==OTHER);
+        const rp=$('#r_pot'); if(rp) rp.textContent=tr('Paid from: ','支払い：')+(YAOKO_RE.test(st.shop)?potPay('yaoko'):potPay('sony')); });
+      const ro=$('#r_other'); if(ro) ro.oninput=()=>{ st.other=ro.value; };
       const f=$('#r_file'); if(f) f.onchange=async e=>{
         const file=e.target.files&&e.target.files[0]; if(!file) return;
         try{ st.photo=await prepReceiptImage(file); }catch(err){ st.stage='confirm'; st.src='typed'; st.note=tr("Couldn't open that photo - please type the total.",'写真を開けませんでした。合計を入力してください。'); draw(); return; }
@@ -1246,7 +1342,7 @@ function openReceipt(existing){
         if(r.ok&&r.total>0){
           st.total=String(Math.round(r.total)); st.src='photo';
           st.note=tr('Read from the photo - check it matches the receipt.','写真から読み取りました。レシートと同じか確認してください。');
-          const ms=matchShop(r.store); if(ms) st.shop=ms;
+          const ms=matchShop(r.store); if(ms) st.shop=ms; else if(r.store){ st.shop=OTHER; st.other=String(r.store).slice(0,30); }
           if(r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)){ const d=new Date(r.date+'T12:00:00'); if(+d<=Date.now()+DAY&&+d>Date.now()-31*DAY) st.day=r.date; }
         } else {
           st.src='typed';
@@ -1277,16 +1373,17 @@ function openReceipt(existing){
           const today=isoDay(Date.now());
           const at=(st.day===today||!st.day)?(existing&&isoDay(existing.at)===today?existing.at:Date.now()):(+new Date(st.day+'T12:00:00'));
           // fix the id BEFORE changing total/at: an old v5 row's id is derived from them
+          const shopName=st.shop===OTHER?((st.other||'').trim().slice(0,30)||OTHER):st.shop;
           if(existing){
             // S may have been replaced by a sync while this was open: edit the live row
             let row=S.spend.find(x=>spendId(x)===editId);
             if(!row){ row=Object.assign({},existing); S.spend.push(row); }
-            row.id=editId; Object.assign(row,{total:v,shop:st.shop,at,edited:Date.now()}); }
-          else S.spend.push({id:uid(),at,total:v,shop:st.shop,by:ROLE||'',src:st.src||'typed'});
+            row.id=editId; Object.assign(row,{total:v,shop:shopName,at,edited:Date.now()}); }
+          else S.spend.push({id:uid(),at,total:v,shop:shopName,by:ROLE||'',src:st.src||'typed'});
           setSetting('lastShop',st.shop,true);
           save(); stop(); closeModal(); rerenderActive(); renderLeftStrip();
-          const bi=budgetInfo();
-          toast(bi.budget?tr(`Saved. ${money(bi.leftWeek)} left this week`,`保存しました。今週の残り ${money(bi.leftWeek)}`):tr('Saved','保存しました'));
+          const pi=periodInfo();
+          toast(pi.set?tr(`Saved. ${money(pi.total.leftWeek)} left this week`,`保存しました。今週の残り ${money(pi.total.leftWeek)}`):tr('Saved','保存しました'));
         };
         const del=$('#r_del'); if(del) del.onclick=()=>{ if(!confirm(tr('Delete this receipt?','このレシートを削除しますか？'))) return;
           tomb(editId); S.spend=S.spend.filter(x=>spendId(x)!==editId); save(); stop(); closeModal(); rerenderActive(); renderLeftStrip(); };
@@ -1319,7 +1416,7 @@ function renderSettings(){
     <div class="card">
       <div class="set-row"><span class="lbl">${tr('Language','言語')}</span><select id="langSel"><option value="en">English</option><option value="ja">日本語</option></select></div>
       <div class="set-row"><span class="lbl">${tr('Currency','通貨')}</span><select id="curSel"><option value="¥">¥ Yen</option><option value="£">£ Pound</option><option value="$">$ Dollar</option><option value="€">€ Euro</option></select></div>
-      <div class="set-row"><span class="lbl">${tr('Monthly budget','毎月の予算')}<div class="sub">${S.settings.monthlyBudget?money(S.settings.monthlyBudget):tr('Not set','未設定')}</div></span><button class="chip" id="goBudget">${tr('Budget','予算')} ›</button></div>
+      <div class="set-row"><span class="lbl">${tr('Budget','予算')}<div class="sub">${(()=>{ const pi=periodInfo(); return pi.set?`${esc(periodName(pi.p))} · ${money(pi.total.budget)}`:tr('Not set','未設定'); })()}</div></span><button class="chip" id="goBudget">${tr('Budget','予算')} ›</button></div>
     </div>
 
     <div class="sec-title">${tr('Aisles','売り場')}</div>
@@ -1500,10 +1597,12 @@ let modalOnClose=null;
 /* guard(): return false to keep the sheet open after a tap outside it */
 function openModal(html,after,center,onClose,guard){
   const root=$('#modalRoot');
-  root.innerHTML=`<div class="modal-bg"><div class="modal${center?' center':''}" role="dialog" aria-modal="true">${html}</div></div>`;
+  root.innerHTML=`<div class="modal-bg"><div class="modal${center?' center':''}" role="dialog" aria-modal="true"><div class="mhead"><button class="mclose" aria-label="Close">×</button></div>${html}</div></div>`;
   modalOnClose=onClose||null;
   const t=$('#toast'); if(t){ t.style.opacity='0'; t.style.pointerEvents='none'; }   // never cover a sheet's buttons
   root.querySelector('.modal-bg').onclick=e=>{ if(e.target.classList.contains('modal-bg')&&(!guard||guard())) closeModal(); };
+  // a sheet can fill an iPhone screen, so there is always a visible × (same guard as a tap outside)
+  root.querySelector('.mclose').onclick=()=>{ if(!guard||guard()) closeModal(); };
   if(after) after();
 }
 function closeModal(){ const f=modalOnClose; modalOnClose=null; $('#modalRoot').innerHTML=''; if(f) try{ f(); }catch(e){} }
@@ -1570,7 +1669,7 @@ function normalizeState(){
   S.catOrder=S.catOrder.filter((id,i,a)=>a.indexOf(id)===i&&S.cats.some(c=>c.id===id));
   S.cats.forEach(c=>{ if(!S.catOrder.includes(c.id)) S.catOrder.push(c.id); });
   ['list','requests','spend','planned'].forEach(k=>{ if(!Array.isArray(S[k])) S[k]=[]; });
-  ['catalog','meals','overrides','tombs','migrations'].forEach(k=>{ if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k])) S[k]={}; });
+  ['catalog','meals','overrides','tombs','migrations','periods'].forEach(k=>{ if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k])) S[k]={}; });
   S.list=S.list.filter(it=>it&&it.id&&it.name);
   S.list.forEach(it=>{ if(!it.cat) it.cat=categorize(it.name); if(!it.unit) it.unit=guessUnit(it.name); if(!(+it.qty>0)) it.qty=1; });
   S.spend=S.spend.filter(x=>x&&typeof x.at==='number'&&isFinite(+x.total));
@@ -1603,6 +1702,11 @@ function runMigrations(){
   }
   if(!M.v6items){ tidyCatalog(); M.v6items=Date.now(); }
   if(!M.v6aisles2){ simplifyAisles(); M.v6aisles2=Date.now(); }
+  if(!M.v6periods){
+    // Noah, 2026-12-01: budget 11/15 (28 Nov - 25 Dec 2026) is ¥60,000, ¥20,000 of it Sony Bank for かみむら
+    if(!S.periods['2026-11-28']) S.periods['2026-11-28']={total:60000,sony:20000,at:1796112000000};
+    M.v6periods=Date.now();
+  }
   // anything still filed under the old tofu aisle (e.g. from a phone not yet updated)
   if(!S.cats.some(c=>c.id==='tofu')){
     const fix=o=>{ if(o&&o.cat==='tofu') o.cat='dairy'; };
