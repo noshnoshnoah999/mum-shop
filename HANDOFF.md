@@ -3,7 +3,7 @@
 *Last updated: 2026-11-30 · v6*
 
 *(Was "Sour Tomato Girl" in v5, "Supermarket Shopping" before that. Same repo, same URL.
-The version stamp at the bottom of Settings reads `Food Shopping · v6` — that is how to
+The version stamp at the bottom of Settings reads `Food Shopping · v6.1` — that is how to
 confirm a deploy reached a phone.)*
 
 ---
@@ -117,6 +117,50 @@ match an existing household; 40 reads per household per 24 h; image size and typ
 Claude's answer is forced through a tool schema and range-checked; upstream errors are
 never echoed back. The function returns `{ok, total, store, date}` only.
 
+## Budget suggester, spending chart, grouped receipts (v6.1, 2026-12-05)
+
+Why: the household kept going over budget, and Noah's older sister moved in on 5 Dec, so
+food is now bought for 3 instead of 2. All of it is on the Budget tab, below the week/month cards.
+
+- **Pot switch** (Total / ヤオコー / かみむら etc) applies to the chart, the suggestion and
+  Claude's card. Per phone, not synced (`localStorage['shop_ui']`).
+- **Spending chart**: horizontal bars (full yen amounts, big text, easy for Mum), last 8
+  Saturday–Friday weeks or last 4 budget months. Dark line = that week's/month's budget;
+  green under, coral over, grey = away week. Tap a week to mark it unusual / normal.
+- **App suggestion** (`localSuggestion()`): average of the last 8 *normal* weeks (complete,
+  not away, from real receipts; v5 `type` rows are estimates and are ignored), receipts
+  dated before `household.since` multiplied by `household.scale`, times the weeks in the
+  next budget month, per pot, rounded to ¥1,000. With no normal week yet it offers the
+  current budget × scale as a "starting point only".
+- **People at home** (`settings.household = {before, now, since, scale}`): set by migration
+  `v7budget` to 2 → 3 from 2026-12-05, ×1.3 (sister eats only some meals at home; an
+  estimate). Editable on the Budget tab.
+- **Unusual weeks** (`S.weekFlags[saturdayIso] = {away, at}`, per-key newest wins in
+  `mergeState`). Migration `v7budget` marks the week of Sat 28 Nov (Hokkaido trip
+  Mon 30 Nov – Wed 2 Dec). Flags only affect suggestions, not the weekly budget maths.
+- **Ask Claude**: confirm sheet first (optional note, says what is sent, 5/day), then
+  `suggest-budget` Edge Function → Claude Opus 5.5, adaptive thinking (always on for this
+  model), `output_config.effort: "high"`, JSON schema output. Result stored in `S.aiAdvice`
+  (synced, newest wins) and shown with summary + reasons. All model text is `esc()`-ed.
+- **Use this budget**: confirm sheet, choose next or current budget month. The weekly rate
+  is kept, so the total is scaled to the chosen month's 4 or 5 weeks. Writes `S.periods[id]`
+  like the Edit sheet (and `monthlyBudget`/`sonyBudget`, so later months inherit).
+- **Receipts**: all receipts (not just two months), grouped By week / By month / By shop
+  (shop = this budget month). Each group is a `<details>` with its total vs budget; the
+  newest group starts open.
+
+### Budget suggester — one-time setup (Noah)
+
+Uses the same `ANTHROPIC_API_KEY` secret as read-receipt; nothing new to paste anywhere.
+1. Run `supabase_v7_suggest.sql` (creates `shop_suggest_log`, RLS on, no policies).
+2. Deploy: `supabase functions deploy suggest-budget --project-ref epaiazxcdcseijkhrncm`
+   (Verify JWT stays on - the app sends the anon key as Bearer, same as read-receipt).
+Cost: about $4 / $20 per million input/output tokens on Opus 5.5; one ask is a few thousand
+input tokens plus thinking, so roughly $0.05–0.30. Max 5 asks per household per day.
+Protection: CORS, share code must match a household, 5/day log, body ≤ 40 KB and rebuilt
+field by field (unknown fields dropped, note ≤ 500 chars), answer schema + range checks
+(sony ≤ total), upstream errors never echoed, the share code is never sent to Claude.
+
 ## Sync model (read before touching cloudPush / cloudPull / save)
 
 - `mergeState()` merges `list`, `requests`, `planned` by id; `spend` by id (old v5 rows get
@@ -167,7 +211,7 @@ Dry goods → Rice & pasta · Seasonings → Sauces & spices · Produce → Frui
 
 Commit on the Mac, push from the Mac (`cd ~/Claude/mum-shop && git push origin main`).
 Pages rebuilds in about a minute; each phone picks up v6 the next time the app is opened
-(network-first). Check Settings shows `Food Shopping · v6`.
+(network-first). Check Settings shows `Food Shopping · v6.1`.
 
 ## Testing
 
@@ -179,7 +223,16 @@ settings merge, tombstones for items/meals/saved items/receipts, aisle-order mer
 missing-row create path, and the masked share code, and the aisle merge/renames. The Edge Function had 13 checks with a
 mocked database and API. Screens were checked at iPhone size in Chromium.
 
+v6.1 (2026-12-05): Playwright drives the real index.html at iPhone size with the clock
+fixed to 5 Dec 2026 in Asia/Tokyo: 40 checks (migration flags, week/month history,
+2→3 scaling, suggestion maths for both the no-data and 5-week cases, chart, pot switch,
+receipt groups, apply to next/current month, week flag toggle, Ask Claude confirm/cancel,
+mocked function call and payload, HTML escaping, mergeState for weekFlags/aiAdvice).
+`suggest-budget` had 11 checks with a mocked database and API.
+
 ## Known gaps / ideas
+- Suggester has almost no data until a few normal weeks of receipts exist; it says so.
+- `household.scale` 1.3 is a guess; revisit once there are 3-person weeks to compare.
 
 - Receipt reading needs the one-time setup above; until then the photo path says it
   couldn't read and asks her to type.

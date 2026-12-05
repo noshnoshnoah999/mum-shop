@@ -121,6 +121,41 @@
   .two .card{padding:14px 16px;}
   .two .v{font-size:24px; font-weight:850; font-variant-numeric:tabular-nums; margin-top:2px;}
   .two .v.over{color:var(--coral);}
+  /* spending chart (horizontal bars: big full numbers, easy for Mum to read) */
+  .seg.small button{min-height:44px; font-size:15.5px;}
+  .chart{margin-top:10px;}
+  .crow{padding:14px 16px; border-bottom:1px solid var(--line); cursor:pointer;}
+  .crow:last-child{border-bottom:0;}
+  .ctop{display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-weight:800; font-size:17px;}
+  .ctop em{font-style:normal; font-size:14px; background:var(--accent-soft); color:var(--accent-d); border-radius:99px; padding:2px 9px; margin-left:8px; white-space:nowrap;}
+  .camt{font-variant-numeric:tabular-nums; font-size:19px; font-weight:850; white-space:nowrap;}
+  .camt.over{color:var(--coral);}
+  .camt small{font-size:15px; color:var(--muted); font-weight:700;}
+  .cbar{position:relative; height:24px; border-radius:8px; background:var(--card2); border:1px solid var(--line); margin-top:8px;}
+  .cbar b{position:absolute; left:0; top:0; bottom:0; border-radius:7px; background:var(--ok);}
+  .cbar b.over{background:var(--coral);} .cbar b.away{background:#b9a890;}
+  .cbar i{position:absolute; top:-6px; bottom:-6px; width:4px; margin-left:-2px; background:var(--ink); border-radius:2px;}
+  .cnote{font-size:16px; font-weight:750; margin-top:6px; color:var(--muted);}
+  .cnote.ok{color:var(--ok);} .cnote.over{color:var(--coral);}
+  .hero.ai .aisum{font-size:17px; font-weight:700; margin:12px 0 0; line-height:1.45;}
+  .hero.ai .aireasons{margin:8px 0 0; padding-left:22px; font-size:16.5px; font-weight:600; line-height:1.45; color:var(--ink);}
+  .hero.ai .aireasons li{margin-top:6px;}
+  .modal textarea{width:100%; min-height:96px; border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; font-size:17px; font-family:inherit; font-weight:600; color:var(--ink); background:var(--card); resize:vertical;}
+  #ap_which button{white-space:normal; font-size:15px; line-height:1.25;}
+  /* receipts, folded into groups */
+  .rgroup{margin-bottom:10px;}
+  .rgroup>summary{list-style:none; display:flex; align-items:center; gap:10px; padding:14px 14px 14px 16px; background:var(--card); border:1px solid var(--line); border-radius:16px; cursor:pointer; box-shadow:var(--shadow);}
+  .rgroup>summary::-webkit-details-marker{display:none;}
+  .rgroup[open]>summary{border-radius:16px 16px 0 0; box-shadow:none;}
+  .rgroup .rt{flex:1; min-width:0; font-weight:800; font-size:17px;}
+  .rgroup .rt small{display:block; font-size:15px; color:var(--muted); font-weight:650;}
+  .rgroup .tag{font-style:normal; font-size:13.5px; background:#e7ddcf; color:var(--ink); border-radius:99px; padding:2px 8px; margin-left:8px;}
+  .rgroup .ra{font-weight:850; font-size:18px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;}
+  .rgroup .ra.over{color:var(--coral);}
+  .rgroup .ra small{display:block; font-size:14.5px; color:var(--muted); font-weight:700;}
+  .rgroup .chev{font-size:24px; font-weight:800; color:var(--accent-d); transition:transform .2s; width:18px; text-align:center;}
+  .rgroup[open] .chev{transform:rotate(90deg);}
+  .rgroup>.card{border-top:0; border-radius:0 0 16px 16px; box-shadow:none;}
   .rcpt{display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); cursor:pointer;}
   .rcpt:last-child{border-bottom:0;}
   .rcpt .when{flex:1; font-weight:700;} .rcpt .when small{display:block; font-size:15px; color:var(--muted); font-weight:600;}
@@ -234,7 +269,7 @@
   <!-- SETTINGS -->
   <section id="view-set" class="view">
     <div id="setBody"></div>
-    <p class="sub" style="text-align:center; margin:18px 0;">Food Shopping · v6</p>
+    <p class="sub" style="text-align:center; margin:18px 0;">Food Shopping · v6.1</p>
   </section>
 </div>
 
@@ -298,7 +333,7 @@ function blank(){
     list:[], catalog:{}, meals:{}, planned:[], overrides:{},
     cats: DEFAULT_CATS.map(c=>({...c})),
     catOrder: DEFAULT_CATS.map(c=>c.id),
-    requests:[], spend:[], tombs:{}, migrations:{}, periods:{},
+    requests:[], spend:[], tombs:{}, migrations:{}, periods:{}, weekFlags:{}, aiAdvice:null,
     settings:{ lang:'en', currency:'¥', shareKey:'', monthlyBudget:0, shops:DEFAULT_SHOPS.slice(), lastShop:'',
                members:[{name:'Mum',role:'primary'},{name:'Noah',role:'secondary'}], _ts:{} },
     updatedAt:0
@@ -429,6 +464,12 @@ function mergeState(local,remote){
   // budget periods: per period, the most recent edit wins
   out.periods=Object.assign({},lose.periods||{});
   Object.entries(win.periods||{}).forEach(([k,v])=>{ const o=out.periods[k]; if(!o||(+v.at||0)>=(+o.at||0)) out.periods[k]=v; });
+  // unusual-week marks: per week, the most recent edit wins
+  out.weekFlags=Object.assign({},lose.weekFlags||{});
+  Object.entries(win.weekFlags||{}).forEach(([k,v])=>{ const o=out.weekFlags[k]; if(v&&(!o||(+v.at||0)>=(+o.at||0))) out.weekFlags[k]=v; });
+  // Claude's latest recommendation: the newer one wins whichever phone asked
+  const aa=lose.aiAdvice, ab=win.aiAdvice;
+  out.aiAdvice=(aa&&typeof aa==='object'&&(!ab||typeof ab!=='object'||(+aa.at||0)>(+ab.at||0)))?aa:((ab&&typeof ab==='object')?ab:null);
   out.settings =mergeSettings(lose.settings,win.settings);
   // aisles (order, names, hidden) carry their own clock, so adding milk on one phone
   // cannot undo a reorder made on the other
@@ -1161,7 +1202,7 @@ function renderBudget(){
       <p class="sub" id="b_rest" style="margin:10px 2px 0;"></p>
       <button class="bigbtn" id="b_save" style="margin-top:12px;">${tr('Save budget','予算を保存')}</button></div>`;
     bindBudgetForm(p,null);
-    renderReceiptList(z,pi); return;
+    renderInsights(z); renderReceiptList(z,pi); return;
   }
   const T=pi.total;
   const potCard=key=>{ const x=pi[key];
@@ -1186,6 +1227,7 @@ function renderBudget(){
     <button class="bigbtn" id="b_rcpt" style="margin-top:14px;"><span class="ic">🧾</span>${tr('Add a receipt','レシートを入れる')}</button>
     <p class="hint" style="margin-top:12px;">${tr("Weeks run Saturday to Friday. Each week gets an equal share. Overspending comes off the next week's amount.",'週は土曜から金曜まで。毎週同じ金額で、使いすぎた分は翌週から引かれます。')}</p>`;
   $('#b_rcpt').onclick=()=>openReceipt();
+  renderInsights(z);
   renderReceiptList(z,pi);
   const ed=document.createElement('div'); ed.className='card'; ed.style.marginTop='14px';
   ed.innerHTML=`<div class="set-row"><span class="lbl">${tr(`Budget ${periodName(p)}`,`予算 ${periodName(p)}`)}<div class="sub">${money(T.budget)} · ${esc(potName('yaoko'))} ${money(pi.yaoko.budget)} · ${esc(tr('かみむら','かみむら'))} ${money(pi.sony.budget)}<br>${esc(range)}${p.custom?tr(' (dates changed)','（日付変更あり）'):''}</div></span><button class="chip" id="b_edit">${tr('Edit','編集')}</button></div>`;
@@ -1238,20 +1280,380 @@ function openBudgetEdit(pi){
     const rd=$('#b_resetdates'); if(rd) rd.onclick=()=>{ $('#b_start').value=isoDay(rule.start); $('#b_end').value=isoDay(rule.end); };
   });
 }
-function renderReceiptList(z,pi){
-  const p=pi.p, prev=periodFor(addDays(p.start,-1));
-  const rows=(S.spend||[]).filter(s=>s&&s.at>=+prev.start).sort((a,b)=>b.at-a.at);
-  const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Receipts','レシート'); z.appendChild(t);
-  const card=document.createElement('div'); card.className='card';
-  if(!rows.length){ card.innerHTML=`<div class="empty" style="padding:26px;">${tr('No receipts yet. Tap the 🧾 Receipt button after shopping.','まだレシートがありません。買い物のあと🧾ボタンを押してください。')}</div>`; }
-  let shownPrev=false;
-  rows.forEach(s=>{
-    if(!shownPrev&&s.at<+p.start){ shownPrev=true; const h=document.createElement('div'); h.className='set-row'; h.innerHTML=`<span class="sub" style="font-weight:800;">${tr(`Budget ${periodName(prev)}`,`予算 ${periodName(prev)}`)}</span>`; card.appendChild(h); }
-    const r=document.createElement('div'); r.className='rcpt';
-    r.innerHTML=`<div class="when">${esc(fmtDay(s.at))}<small>${esc(s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他')))} · ${esc(potPay(potOf(s)))}${s.by?' · '+esc(s.by):''}</small></div><div class="amt">${money(s.total)}</div>`;
-    r.onclick=()=>openReceipt(s); card.appendChild(r);
+/* ---------- SPENDING CHART, BUDGET SUGGESTER, ASK CLAUDE (2026-12-05) ----------
+   Noah, 2026-12-05: the household kept going over budget, and his older sister moved
+   in today, so food is now bought for 3 instead of 2. The Budget tab now:
+   - charts spending per week (Sat-Fri) and per budget month, for the total or one pot
+   - suggests a budget for the next budget month from real receipts (on the phone, free)
+   - can ask Claude (Edge Function suggest-budget; the API key stays server-side) for a
+     recommendation with reasons. Always behind a confirm step, so a mis-tap costs nothing.
+   - a week can be marked "unusual" (away from home etc) and is then left out.
+   S.weekFlags[saturdayIso] = {away, at}  - per week, newest edit wins (merged like periods)
+   S.aiAdvice = {at, by, forId, weeks, total, sony, confidence, summary, reasons[]} - newest wins
+   settings.household = {before, now, since, scale} - receipts dated before `since` are
+     multiplied by `scale`, so 2-person weeks count as weeks for today's household. */
+const SUGGEST_FN=SUPABASE.url+'/functions/v1/suggest-budget';
+const UI_KEY='shop_ui';   // per-phone view choices (not synced)
+const UI=(()=>{ const d={pot:'total',chart:'week',group:'week'};
+  try{ return Object.assign(d,JSON.parse(localStorage.getItem(UI_KEY)||'{}')); }catch(e){ return d; } })();
+function setUI(k,v){ UI[k]=v; try{ localStorage.setItem(UI_KEY,JSON.stringify({pot:UI.pot,chart:UI.chart,group:UI.group})); }catch(e){} }
+const openGroups={};   // receipt groups opened or closed by hand this visit
+function satOf(d){ const x=startOfDay(d); x.setDate(x.getDate()-((x.getDay()+1)%7)); return x; }
+function weeksIn(p){ return Math.max(1,Math.ceil((Math.round((p.end-p.start)/DAY)+1)/7)); }
+function nextPeriodOf(now){ const p=periodFor(now?new Date(now):new Date()); return periodFor(addDays(p.end,1)); }
+function household(){ const h=S.settings.household||{}; const before=Math.max(1,+h.before||2);
+  return {before, now:Math.max(1,+h.now||before), since:h.since||'', scale:Math.min(3,Math.max(0.5,+h.scale||1))}; }
+function isAway(ws){ const f=(S.weekFlags||{})[isoDay(ws)]; return !!(f&&f.away); }
+/* v5 rows were added-up item prices, not receipts - left out of history and suggestions */
+function realSpend(){ return (S.spend||[]).filter(s=>s&&!s.type&&+s.total>0); }
+function potPick(o,pot){ return pot==='total'?(+o.total||0):(+o[pot]||0); }
+function potLabel(pot){ return pot==='total'?tr('Total','合計'):potName(pot); }
+const roundTo=(v,step)=>Math.round(v/step)*step;
+function budgetForWeek(ws){
+  const p=periodFor(ws), a=amountsFor(p.id), w=weeksIn(p);
+  return {total:Math.round(a.total/w), yaoko:Math.round((a.total-a.sony)/w), sony:Math.round(a.sony/w), set:a.total>0};
+}
+/* One row per Saturday-Friday week, from the week of the first real receipt (at most
+   26 weeks back) up to this week. raw = what was spent; adj = scaled to today's household. */
+function weekHistory(now){
+  now=now?new Date(now):new Date();
+  const rows=realSpend(); if(!rows.length) return [];
+  const h=household(), sinceTs=h.since?+dayFromIso(h.since):0, cur=satOf(now);
+  let ws=satOf(new Date(Math.min(...rows.map(s=>s.at))));
+  const lim=addDays(cur,-7*25); if(ws<lim) ws=lim;
+  const out=[];
+  for(;+ws<=+cur;ws=addDays(ws,7)){
+    const we=addDays(ws,7), inW=rows.filter(s=>s.at>=+ws&&s.at<+we);
+    const raw={total:0,yaoko:0,sony:0}, adj={total:0,yaoko:0,sony:0};
+    inW.forEach(s=>{ const v=+s.total||0, k=potOf(s), f=(sinceTs&&s.at<sinceTs)?h.scale:1;
+      raw.total+=v; raw[k]+=v; adj.total+=v*f; adj[k]+=v*f; });
+    out.push({start:ws,end:addDays(ws,6),raw,adj,count:inW.length,budget:budgetForWeek(ws),away:isAway(ws),current:+ws===+cur,
+      people:(sinceTs&&+we<=sinceTs)?h.before:h.now});
+  }
+  return out;
+}
+/* Budget months from the one with the first real receipt up to now. */
+function monthHistory(now){
+  now=now?new Date(now):new Date();
+  const rows=realSpend(); if(!rows.length) return [];
+  const out=[]; let p=periodFor(new Date(Math.min(...rows.map(s=>s.at))));
+  for(let i=0;i<24&&+p.start<=+now;i++){
+    const inP=rows.filter(s=>s.at>=+p.start&&s.at<+addDays(p.end,1)), raw={total:0,yaoko:0,sony:0};
+    inP.forEach(s=>{ raw.total+=+s.total||0; raw[potOf(s)]+=+s.total||0; });
+    const a=amountsFor(p.id);
+    let away=0; for(let ws=satOf(p.start);+ws<=+p.end;ws=addDays(ws,7)) if(isAway(ws)) away++;
+    out.push({p,raw,count:inP.length,budget:{total:a.total,yaoko:a.total-a.sony,sony:a.sony,set:a.total>0},away,current:+now>=+p.start&&+now<=+addDays(p.end,1)});
+    p=periodFor(addDays(p.end,1));
+  }
+  return out;
+}
+/* The app's own suggestion: the average normal week (complete, not away, last 8),
+   scaled to today's household, times the weeks in the next budget month. With no
+   normal week yet, the current budget (scaled if it was set before the household grew)
+   is offered as a starting point only. */
+function localSuggestion(now){
+  now=now?new Date(now):new Date();
+  const used=weekHistory(now).filter(w=>!w.current&&!w.away).slice(-8);
+  const np=nextPeriodOf(now), nw=weeksIn(np), h=household(), cp=periodFor(now), a=amountsFor(cp.id);
+  let wk, basis;
+  if(used.length){
+    wk={yaoko:used.reduce((t,w)=>t+w.adj.yaoko,0)/used.length, sony:used.reduce((t,w)=>t+w.adj.sony,0)/used.length}; basis='history';
+  } else if(a.total>0){
+    const own=S.periods[cp.id], setAt=own?(+own.at||0):(+(S.settings._ts||{}).monthlyBudget||0);
+    const f=(h.since&&setAt&&setAt<+dayFromIso(h.since))?h.scale:1, cw=weeksIn(cp);
+    wk={yaoko:(a.total-a.sony)/cw*f, sony:a.sony/cw*f}; basis='budget';
+  } else return {basis:'none',n:0,np,nw};
+  const yaoko=roundTo(wk.yaoko*nw,1000), sony=roundTo(wk.sony*nw,1000), total=yaoko+sony, n=used.length;
+  return {basis,n,np,nw,total,yaoko,sony,conf:n===0?'none':n<4?'low':n<8?'medium':'good',
+    lo:n?Math.min(...used.map(w=>w.adj.total)):0, hi:n?Math.max(...used.map(w=>w.adj.total)):0};
+}
+const confName=c=>({none:tr('starting point only','目安のみ'),low:tr('low','低い'),medium:tr('medium','ふつう'),good:tr('good','高い')}[c]||c);
+
+function renderInsights(z){
+  const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Spending','支出'); z.appendChild(t);
+  const pots=document.createElement('div'); pots.className='seg'; pots.style.marginBottom='10px';
+  ['total','yaoko','sony'].forEach(k=>{ const b=document.createElement('button'); b.textContent=k==='sony'?tr('かみむら etc','かみむら等'):potLabel(k); if(UI.pot===k) b.className='on';
+    b.onclick=()=>{ setUI('pot',k); renderBudget(); }; pots.appendChild(b); });
+  z.appendChild(pots);
+  renderChart(z);
+  renderSuggestion(z);
+}
+
+function renderChart(z){
+  const pot=UI.pot, mode=UI.chart==='month'?'month':'week';
+  const seg=document.createElement('div'); seg.className='seg small';
+  [['week',tr('Weeks','週ごと')],['month',tr('Budget months','月ごと')]].forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l;
+    if(mode===k) b.className='on'; b.onclick=()=>{ setUI('chart',k); renderBudget(); }; seg.appendChild(b); });
+  z.appendChild(seg);
+  const card=document.createElement('div'); card.className='card chart'; z.appendChild(card);
+  const rows=mode==='week'
+    ? weekHistory().slice(-8).reverse().map(w=>({w,label:weekRange(w.start,w.end),tag:w.current?tr('This week','今週'):'',
+        spent:potPick(w.raw,pot),budget:w.budget.set?potPick(w.budget,pot):0,away:w.away,current:w.current,count:w.count}))
+    : monthHistory().slice(-4).reverse().map(m=>({m,label:periodName(m.p),tag:m.current?tr('This budget','今の予算'):'',
+        spent:potPick(m.raw,pot),budget:m.budget.set?potPick(m.budget,pot):0,away:m.away,current:m.current,count:m.count}));
+  if(!rows.length){ card.innerHTML=`<div class="empty" style="padding:26px;">${tr('The chart fills in as receipts are added.','レシートを入れるとグラフが表示されます。')}</div>`; return; }
+  const max=Math.max(1,...rows.map(r=>Math.max(r.spent,r.budget)))*1.04;
+  rows.forEach(r=>{
+    const over=r.budget>0&&r.spent>r.budget, d=Math.abs(r.budget-r.spent);
+    let note, cls='';
+    if(mode==='week'&&r.away){ note=tr('Away - not counted in suggestions','不在の週 - 提案に入れません'); }
+    else if(!r.budget){ note=tr('No budget set','予算なし'); }
+    else if(r.current){ note=over?tr(`${money(d)} over so far`,`今のところ${money(d)}オーバー`):tr(`${money(d)} left`,`残り${money(d)}`); cls=over?'over':'ok'; }
+    else { note=over?tr(`${money(d)} over`,`${money(d)}オーバー`):tr(`${money(d)} under`,`${money(d)}余り`); cls=over?'over':'ok'; }
+    if(mode==='month'&&r.away) note+=tr(` · ${r.away} week${r.away>1?'s':''} away`,` · 不在${r.away}週`);
+    const row=document.createElement('div'); row.className='crow';
+    row.innerHTML=`<div class="ctop"><span class="cdate"><span style="white-space:nowrap;">${esc(r.label)}</span>${r.tag?`<em>${esc(r.tag)}</em>`:''}</span>
+        <span class="camt${over?' over':''}">${money(r.spent)}${r.budget?`<small> / ${money(r.budget)}</small>`:''}</span></div>
+      <div class="cbar"><b class="${mode==='week'&&r.away?'away':over?'over':''}" style="width:${Math.min(100,r.spent/max*100).toFixed(1)}%"></b>${r.budget?`<i style="left:${(r.budget/max*100).toFixed(1)}%"></i>`:''}</div>
+      <div class="cnote ${cls}">${esc(note)}</div>`;
+    if(mode==='week') row.onclick=()=>openWeekFlag(r.w);
+    card.appendChild(row);
   });
-  z.appendChild(card);
+  const k=document.createElement('p'); k.className='hint'; k.style.marginTop='8px';
+  k.textContent=mode==='week'?tr('The dark line is the budget for that week. Tap a week to mark it as unusual (for example, away from home).','黒い線はその週の予算です。週をタップすると「いつもと違う週（旅行など）」にできます。')
+    :tr('The dark line is the budget for that month.','黒い線はその月の予算です。');
+  z.appendChild(k);
+}
+/* "5–11 Dec" when both days are in one month, else "28 Nov – 4 Dec" */
+function weekRange(a,b){ a=new Date(a); b=new Date(b);
+  if(!ja()&&a.getMonth()===b.getMonth()) return `${a.getDate()}–${fmtShort(b)}`;
+  return `${fmtShort(a)} – ${fmtShort(b)}`; }
+function fmtShort(d){ return new Date(d).toLocaleDateString(ja()?'ja-JP':'en-GB',{day:'numeric',month:'short'}); }
+function openWeekFlag(w){
+  const away=w.away, range=`${fmtDay(w.start)} – ${fmtDay(w.end)}`;
+  openModal(`<h2>${esc(range)}</h2>
+    <p class="sub" style="margin:0 2px 14px;">${tr(`Spent ${money(w.raw.total)} (${w.count} receipt${w.count===1?'':'s'}).`,`${money(w.raw.total)}使用（レシート${w.count}枚）。`)}</p>
+    <p class="sub" style="margin:0 2px 14px;">${away?tr('This week is marked as unusual, so suggestions ignore it.','この週は「いつもと違う週」なので、提案に入れていません。')
+      :tr('Was this an unusual week - away from home, a party, guests? If so, suggestions will ignore it.','旅行・パーティー・来客など、いつもと違う週でしたか？そうなら提案に入れません。')}</p>
+    <button class="bigbtn" id="wf_yes">${away?tr('It was a normal week','ふつうの週だった'):tr('Yes, mark as unusual','いつもと違う週にする')}</button>
+    <button class="bigbtn ghost" id="wf_no" style="margin-top:10px;">${tr('Cancel','キャンセル')}</button>`,()=>{
+    $('#wf_no').onclick=closeModal;
+    $('#wf_yes').onclick=()=>{ S.weekFlags=S.weekFlags||{}; S.weekFlags[isoDay(w.start)]={away:!away,at:Date.now()};
+      save(); closeModal(); renderBudget(); toast(away?tr('Counted as a normal week','ふつうの週にしました'):tr('Marked as unusual','いつもと違う週にしました')); };
+  });
+}
+
+function renderSuggestion(z){
+  const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Budget suggestion','予算の提案'); z.appendChild(t);
+  const sg=localSuggestion(), pot=UI.pot, h=household();
+  const card=document.createElement('div'); card.className='card hero'; z.appendChild(card);
+  const ppl=`${tr(`${h.now} people`,`${h.now}人`)}${h.since?tr(` since ${fmtShort(dayFromIso(h.since))}`,`（${fmtShort(dayFromIso(h.since))}から）`):''}`;
+  if(sg.basis==='none'){
+    card.innerHTML=`<div class="lbl">${tr('Not enough to go on yet','まだデータが足りません')}</div>
+      <p class="of" style="margin-top:6px;">${tr('Set a budget and add receipts after each shop. A suggestion appears after the first normal week.','予算を決めて、買い物のたびにレシートを入れてください。ふつうの週が1週終わると提案が出ます。')}</p>`;
+  } else {
+    const val=potPick(sg,pot);
+    const basis=sg.basis==='history'
+      ?tr(`Based on ${sg.n} normal week${sg.n===1?'':'s'} of receipts, adjusted for ${h.now} people. Confidence: ${confName(sg.conf)}.`,
+          `ふつうの週${sg.n}週分のレシートから、${h.now}人分に調整。信頼度：${confName(sg.conf)}。`)
+       +(sg.n>1?`<br>${tr(`Normal weeks were ${money(sg.lo)} to ${money(sg.hi)}.`,`ふつうの週は${money(sg.lo)}〜${money(sg.hi)}でした。`)}`:'')
+      :tr(`No normal week of receipts yet, so this is the current budget × ${h.scale} for ${h.now} people. A starting point only.`,
+          `まだふつうの週のレシートがないので、今の予算 × ${h.scale}（${h.now}人分）です。目安のみ。`);
+    card.innerHTML=`<div class="lbl">${tr(`${potLabel(pot)} for ${periodName(sg.np)}`,`${periodName(sg.np)} の${potLabel(pot)}`)}</div>
+      <div class="huge">${money(val)}</div>
+      <div class="of">${tr(`= ${money(val/sg.nw)} a week for ${sg.nw} weeks`,`= 1週 ${money(val/sg.nw)} × ${sg.nw}週`)}</div>
+      ${pot==='total'?`<div class="of" style="margin-top:4px;">${esc(potName('yaoko'))} ${money(sg.yaoko)} · ${esc(tr('かみむら','かみむら'))} ${money(sg.sony)}</div>`:''}
+      <p class="of" style="margin:12px 0 0;">${basis}</p>
+      <button class="bigbtn ok" id="sg_use" style="margin-top:14px;">${tr('Use this budget','この予算にする')}</button>`;
+    $('#sg_use').onclick=()=>openApplyBudget({total:sg.total,sony:sg.sony,weeks:sg.nw,src:tr("the app's suggestion",'アプリの提案')});
+  }
+  const ppl2=document.createElement('div'); ppl2.className='card'; ppl2.style.marginTop='10px';
+  ppl2.innerHTML=`<div class="set-row"><span class="lbl">${tr('People at home','家の人数')}<div class="sub">${esc(ppl)} · ${tr(`before: ${h.before}, food ×${h.scale}`,`以前：${h.before}人、食費 ×${h.scale}`)}</div></span><button class="chip" id="hh_edit">${tr('Change','変更')}</button></div>`;
+  z.appendChild(ppl2);
+  $('#hh_edit').onclick=openHousehold;
+  renderAiAdvice(z);
+  const ask=document.createElement('button'); ask.className='bigbtn ghost'; ask.style.marginTop='12px'; ask.id='ai_ask';
+  ask.innerHTML=`<span class="ic">✨</span>${tr('Ask Claude for a recommendation','Claudeに相談する')}`;
+  ask.onclick=openAskClaude; z.appendChild(ask);
+}
+function openHousehold(){
+  const h=household();
+  openModal(`<h2>${tr('People at home','家の人数')}</h2>
+    <label>${tr('People eating at home now','今、家で食べる人数')}</label><input type="text" id="hh_now" inputmode="numeric" value="${h.now}">
+    <label>${tr('Since','いつから')}</label><input type="date" id="hh_since" value="${esc(h.since||isoDay(new Date()))}">
+    <label>${tr('People before that','それまでの人数')}</label><input type="text" id="hh_before" inputmode="numeric" value="${h.before}">
+    <label>${tr('How much more food now? (1.3 = 30% more)','今は食費が何倍？（1.3 = 3割増し）')}</label><input type="text" id="hh_scale" inputmode="decimal" value="${h.scale}">
+    <p class="sub" style="margin:8px 2px 0;">${tr('Receipts from before that date are multiplied by this, so suggestions fit the household now.','この日より前のレシートはこの倍率で計算し、今の人数に合わせます。')}</p>
+    <button class="bigbtn" id="hh_save" style="margin-top:16px;">${tr('Save','保存')}</button>`,()=>{
+    $('#hh_save').onclick=()=>{
+      const now=Math.round(+$('#hh_now').value), before=Math.round(+$('#hh_before').value), scale=Math.round(parseFloat($('#hh_scale').value)*100)/100, since=$('#hh_since').value;
+      if(!(now>=1&&now<=10&&before>=1&&before<=10)){ toast(tr('People: 1 to 10','人数は1〜10'));return; }
+      if(!(scale>=0.5&&scale<=3)){ toast(tr('Use a number from 0.5 to 3','0.5〜3の数字にしてください'));return; }
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(since)){ toast(tr('Check the date','日付を確認してください'));return; }
+      setSetting('household',{now,before,scale,since}); closeModal(); renderBudget(); toast(tr('Saved','保存しました'));
+    };
+  });
+}
+
+/* ---- Claude's recommendation ---- */
+function aiPayload(now){
+  now=now?new Date(now):new Date();
+  const cp=periodFor(now), np=nextPeriodOf(now), a=amountsFor(cp.id), sg=localSuggestion(now), h=household();
+  return {
+    today:isoDay(now), household:h,
+    current_budget:{start:isoDay(cp.start),end:isoDay(cp.end),weeks:weeksIn(cp),total:a.total,sony:a.sony},
+    next_budget:{start:isoDay(np.start),end:isoDay(np.end),weeks:weeksIn(np)},
+    weeks:weekHistory(now).map(w=>({start:isoDay(w.start),yaoko:Math.round(w.raw.yaoko),sony:Math.round(w.raw.sony),
+      budget:w.budget.total,receipts:w.count,people:w.people,away:w.away,current:w.current})),
+    app_suggestion:{total:sg.total||0,sony:sg.sony||0,n:sg.n||0},
+    note:String(S.settings.aiNote||'').slice(0,500)
+  };
+}
+async function askClaude(payload){
+  const key=shareKey(); if(!CLOUD||!key) return {ok:false,error:'nosync'};
+  const ctl=typeof AbortController!=='undefined'?new AbortController():null;
+  const to=setTimeout(()=>ctl&&ctl.abort(),150000);
+  try{
+    const res=await fetch(SUGGEST_FN,{method:'POST',signal:ctl?ctl.signal:undefined,
+      headers:{apikey:SUPABASE.anon,Authorization:`Bearer ${SUPABASE.anon}`,'Content-Type':'application/json','x-shop-key':key},
+      body:JSON.stringify(payload)});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok||!j.ok) return {ok:false,error:j.error||('http_'+res.status)};
+    return j;
+  }catch(e){ return {ok:false,error:'network'}; }
+  finally{ clearTimeout(to); }
+}
+let aiBusy=false;
+function openAskClaude(){
+  if(aiBusy){ toast(tr('Claude is still thinking…','Claudeが考え中です…')); return; }
+  if(!canSync()){ toast(tr('Turn on sharing in Settings first','先に設定で共有をオンにしてください')); return; }
+  openModal(`<h2>${tr('Ask Claude?','Claudeに相談しますか？')}</h2>
+    <p class="sub" style="margin:0 2px 10px;">${tr('Claude looks at your weekly spending and suggests a budget for next month, with reasons. It can take up to a minute.','毎週の支出を見て、来月の予算を理由つきで提案します。1分ほどかかることがあります。')}</p>
+    <label>${tr('Anything Claude should know? (optional)','Claudeに伝えたいこと（なくてもOK）')}</label>
+    <textarea id="ai_note" maxlength="500" rows="3" placeholder="${esc(tr('e.g. sister eats dinner at home about 4 nights a week','例：姉は週4日くらい家で夕食'))}">${esc(S.settings.aiNote||'')}</textarea>
+    <p class="sub" style="margin:8px 2px 0;">${tr("Sent to Claude: receipt totals, dates, shop names, how many people, and this note. Don't write anything private. Up to 5 times a day.",'送るもの：レシートの合計、日付、店名、人数、このメモ。個人的なことは書かないでください。1日5回まで。')}</p>
+    <button class="bigbtn" id="ai_go" style="margin-top:16px;">${tr('Yes, ask Claude','はい、相談する')}</button>
+    <button class="bigbtn ghost" id="ai_no" style="margin-top:10px;">${tr('Cancel','キャンセル')}</button>`,()=>{
+    $('#ai_no').onclick=closeModal;
+    $('#ai_go').onclick=async()=>{
+      const note=String($('#ai_note').value||'').trim().slice(0,500);
+      if(note!==(S.settings.aiNote||'')) setSetting('aiNote',note,true);
+      const np=nextPeriodOf(new Date()), payload=aiPayload();
+      aiBusy=true;
+      openModal(`<h2>${tr('Asking Claude…','Claudeに相談中…')}</h2><div class="spinner"></div>
+        <p class="sub" style="text-align:center;">${tr('This can take up to a minute. You can close this - the answer will appear on the Budget page.','1分ほどかかることがあります。閉じても大丈夫です。答えは予算ページに出ます。')}</p>`,null,true);
+      const r=await askClaude(payload);
+      aiBusy=false;
+      const stillOpen=!!$('#modalRoot .spinner');
+      if(r.ok){
+        S.aiAdvice={at:Date.now(),by:ROLE||'',forId:np.id,weeks:weeksIn(np),total:r.total,sony:r.sony,confidence:r.confidence,
+          summary:String(r.summary||'').slice(0,500),reasons:(Array.isArray(r.reasons)?r.reasons:[]).slice(0,6).map(x=>String(x).slice(0,400))};
+        save();
+        if(stillOpen) closeModal();
+        if($('#view-budget').classList.contains('active')) renderBudget();
+        toast(tr("Claude's recommendation is ready",'Claudeの提案ができました'));
+      } else {
+        const msg={limit:tr('Claude can be asked 5 times a day. Please try again tomorrow.','1日5回までです。明日またどうぞ。'),
+          nosync:tr('Turn on sharing in Settings first.','先に設定で共有をオンにしてください。'),
+          network:tr('No connection, or it took too long. Please try again.','接続できないか、時間がかかりすぎました。もう一度どうぞ。')}[r.error]
+          ||tr("Claude couldn't answer just now. The app's own suggestion still works.",'今はClaudeが答えられませんでした。アプリの提案は使えます。');
+        if(stillOpen) openModal(`<h2>${tr('No answer','答えがありません')}</h2><p class="sub" style="margin:0 2px 14px;">${esc(msg)}</p>
+          <button class="bigbtn ghost" id="ai_ok">${tr('OK','OK')}</button>`,()=>{ $('#ai_ok').onclick=closeModal; },true);
+        else toast(msg);
+      }
+    };
+  });
+}
+function renderAiAdvice(z){
+  const A=S.aiAdvice; if(!A||typeof A!=='object'||!(+A.total>0)||!(Date.now()-(+A.at||0)<45*DAY)) return;
+  const p=periodFor(dayFromIso(A.forId||isoDay(new Date()))), nw=Math.max(1,+A.weeks||weeksIn(p)), pot=UI.pot;
+  const pots={total:+A.total,sony:Math.min(+A.sony||0,+A.total),yaoko:+A.total-Math.min(+A.sony||0,+A.total)}, val=potPick(pots,pot);
+  const reasons=(Array.isArray(A.reasons)?A.reasons:[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  const c=document.createElement('div'); c.className='card hero ai'; c.style.marginTop='10px';
+  c.innerHTML=`<div class="lbl">✨ ${tr(`Claude's advice: ${potLabel(pot)} for ${periodName(p)}`,`Claudeの提案：${periodName(p)} の${potLabel(pot)}`)}</div>
+    <div class="huge">${money(val)}</div>
+    <div class="of">${tr(`= ${money(val/nw)} a week for ${nw} weeks`,`= 1週 ${money(val/nw)} × ${nw}週`)}</div>
+    ${pot==='total'?`<div class="of" style="margin-top:4px;">${esc(potName('yaoko'))} ${money(pots.yaoko)} · ${esc(tr('かみむら','かみむら'))} ${money(pots.sony)}</div>`:''}
+    ${A.summary?`<p class="aisum">${esc(A.summary)}</p>`:''}
+    ${reasons?`<ul class="aireasons">${reasons}</ul>`:''}
+    <p class="of" style="margin:10px 0 0;">${tr(`Asked ${fmtDay(A.at)}${A.by?' by '+esc(A.by):''} · confidence: ${esc(confName(A.confidence))}`,`${fmtDay(A.at)}${A.by?'（'+esc(A.by)+'）':''}・信頼度：${esc(confName(A.confidence))}`)}</p>
+    <button class="bigbtn ok" id="ai_use" style="margin-top:14px;">${tr("Use Claude's budget",'Claudeの予算にする')}</button>`;
+  z.appendChild(c);
+  $('#ai_use').onclick=()=>openApplyBudget({total:pots.total,sony:pots.sony,weeks:nw,src:tr("Claude's advice",'Claudeの提案')});
+}
+
+/* ---- put a suggestion into a budget month (always confirmed first) ----
+   The weekly rate is kept, so choosing a 4-week month instead of a 5-week one
+   scales the total rather than squeezing 5 weeks of money into 4. */
+function openApplyBudget(src){
+  const now=new Date(), cp=periodFor(now), np=nextPeriodOf(now);
+  const wy=(src.total-src.sony)/src.weeks, ws=src.sony/src.weeks;
+  let target=np;
+  const amounts=p=>{ const w=weeksIn(p), sony=roundTo(ws*w,1000), yaoko=roundTo(wy*w,1000); return {w,sony,yaoko,total:sony+yaoko}; };
+  const draw=()=>{
+    const a=amounts(target);
+    $('#ap_body').innerHTML=`<div class="card hero" style="margin-top:12px;text-align:left;"><div class="lbl">${esc(periodName(target))} · ${tr(`${a.w} weeks`,`${a.w}週`)}</div>
+      <div class="huge">${money(a.total)}</div><div class="of">${tr(`= ${money(a.total/a.w)} a week`,`= 1週 ${money(a.total/a.w)}`)}</div>
+      <div class="of" style="margin-top:4px;">${esc(potName('yaoko'))} ${money(a.yaoko)} · ${esc(tr('かみむら','かみむら'))} ${money(a.sony)}</div></div>
+      ${+target.start===+cp.start?`<p class="sub" style="margin:10px 2px 0;">${tr('This changes the budget you are in now, including weeks already finished.','今の期間の予算が変わります（終わった週も含む）。')}</p>`:''}`;
+    $('#ap_go').textContent=tr(`Yes, set ${money(a.total)}`,`はい、${money(a.total)}にする`);
+    $$('#ap_which button').forEach(b=>b.classList.toggle('on',b.dataset.k===(+target.start===+cp.start?'cur':'next')));
+  };
+  openModal(`<h2>${tr('Use this budget?','この予算にしますか？')}</h2>
+    <p class="sub" style="margin:0 2px 10px;">${tr(`From ${esc(src.src)}. Which budget month?`,`${esc(src.src)}から。どの期間？`)}</p>
+    <div class="seg" id="ap_which"><button data-k="next">${tr('Next','次')}: ${esc(periodName(np))}</button><button data-k="cur">${tr('This one','今')}: ${esc(periodName(cp))}</button></div>
+    <div id="ap_body"></div>
+    <button class="bigbtn ok" id="ap_go" style="margin-top:16px;"></button>
+    <button class="bigbtn ghost" id="ap_no" style="margin-top:10px;">${tr('Cancel','キャンセル')}</button>`,()=>{
+    $$('#ap_which button').forEach(b=>b.onclick=()=>{ target=b.dataset.k==='cur'?cp:np; draw(); });
+    $('#ap_no').onclick=closeModal;
+    $('#ap_go').onclick=()=>{
+      const a=amounts(target);
+      S.periods=S.periods||{}; S.periods[target.id]=Object.assign({},S.periods[target.id]||{},{total:a.total,sony:a.sony,at:Date.now()});
+      setSetting('monthlyBudget',a.total,true); setSetting('sonyBudget',a.sony,true);   // later months start from these
+      save(); closeModal(); renderBudget(); renderLeftStrip();
+      toast(tr(`Budget for ${periodName(target)} set to ${money(a.total)}`,`${periodName(target)} の予算を${money(a.total)}にしました`));
+    };
+    draw();
+  });
+}
+
+/* ---- receipts: grouped by week, budget month or shop; each group folds ---- */
+function renderReceiptList(z,pi){
+  const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Receipts','レシート'); z.appendChild(t);
+  const rows=(S.spend||[]).filter(s=>s&&typeof s.at==='number').sort((a,b)=>b.at-a.at);
+  if(!rows.length){ const card=document.createElement('div'); card.className='card';
+    card.innerHTML=`<div class="empty" style="padding:26px;">${tr('No receipts yet. Tap the 🧾 Receipt button after shopping.','まだレシートがありません。買い物のあと🧾ボタンを押してください。')}</div>`; z.appendChild(card); return; }
+  const mode=['week','month','shop'].includes(UI.group)?UI.group:'week';
+  const seg=document.createElement('div'); seg.className='seg small'; seg.style.marginBottom='10px';
+  [['week',tr('By week','週')],['month',tr('By month','月')],['shop',tr('By shop','店')]].forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l;
+    if(mode===k) b.className='on'; b.onclick=()=>{ setUI('group',k); renderBudget(); }; seg.appendChild(b); });
+  z.appendChild(seg);
+  const groups=[], byKey={};
+  const add=(key,mk,s)=>{ let g=byKey[key]; if(!g){ g=byKey[key]=Object.assign({key,items:[]},mk()); groups.push(g); } g.items.push(s); };
+  const now=new Date(), cw=satOf(now), cp=periodFor(now);
+  if(mode==='week') rows.forEach(s=>{ const ws=satOf(new Date(s.at));
+    add('w'+isoDay(ws),()=>({title:+ws===+cw?tr('This week','今週'):weekRange(ws,addDays(ws,6)),
+      sub:+ws===+cw?weekRange(ws,addDays(ws,6)):'',budget:budgetForWeek(ws),away:isAway(ws),current:+ws===+cw}),s); });
+  else if(mode==='month') rows.forEach(s=>{ const p=periodFor(new Date(s.at));
+    add('m'+p.id,()=>{ const a=amountsFor(p.id); return {title:periodName(p),sub:+p.start===+cp.start?tr('This budget','今の予算'):'',
+      budget:{total:a.total,set:a.total>0},current:+p.start===+cp.start}; },s); });
+  else {
+    rows.filter(s=>s.at>=+cp.start&&s.at<+addDays(cp.end,1)).forEach(s=>{
+      const name=s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他'));
+      add('s'+name,()=>({title:name,sub:potPay(potOf(s)),current:true}),s); });
+    groups.sort((a,b)=>b.items.reduce((t,x)=>t+(+x.total||0),0)-a.items.reduce((t,x)=>t+(+x.total||0),0));
+    const h=document.createElement('p'); h.className='hint'; h.style.marginTop='0';
+    h.textContent=tr(`This budget: ${periodName(cp)}`,`今の予算：${periodName(cp)}`); z.appendChild(h);
+    if(!groups.length){ const card=document.createElement('div'); card.className='card';
+      card.innerHTML=`<div class="empty" style="padding:22px;">${tr('No receipts in this budget yet.','この期間のレシートはまだありません。')}</div>`; z.appendChild(card); return; }
+  }
+  groups.forEach((g,i)=>{
+    const sum=g.items.reduce((t,x)=>t+(+x.total||0),0), b=g.budget&&g.budget.set?g.budget.total:0;
+    const d=document.createElement('details'); d.className='rgroup';
+    d.open=(g.key in openGroups)?openGroups[g.key]:i===0;
+    d.ontoggle=()=>{ openGroups[g.key]=d.open; };
+    const n=g.items.length;
+    d.innerHTML=`<summary><span class="rt">${esc(g.title)}${g.away?`<em class="tag">${tr('Away','不在')}</em>`:''}<small>${g.sub?esc(g.sub)+' · ':''}${tr(`${n} receipt${n===1?'':'s'}`,`${n}枚`)}</small></span>
+      <span class="ra${b&&sum>b?' over':''}">${money(sum)}${b?`<small>${tr(`of ${money(b)}`,`${money(b)}中`)}</small>`:''}</span><span class="chev">›</span></summary>`;
+    const card=document.createElement('div'); card.className='card';
+    g.items.forEach(s=>{
+      const r=document.createElement('div'); r.className='rcpt';
+      r.innerHTML=`<div class="when">${esc(fmtDay(s.at))}<small>${esc(s.shop||(s.type?tr('Old estimate (v5)','以前の目安'):tr('Other','その他')))} · ${esc(potPay(potOf(s)))}${s.by?' · '+esc(s.by):''}</small></div><div class="amt">${money(s.total)}</div>`;
+      r.onclick=()=>openReceipt(s); card.appendChild(r);
+    });
+    d.appendChild(card); z.appendChild(d);
+  });
 }
 
 /* ---------- RECEIPTS ----------
@@ -1671,11 +2073,12 @@ function normalizeState(){
   S.catOrder=S.catOrder.filter((id,i,a)=>a.indexOf(id)===i&&S.cats.some(c=>c.id===id));
   S.cats.forEach(c=>{ if(!S.catOrder.includes(c.id)) S.catOrder.push(c.id); });
   ['list','requests','spend','planned'].forEach(k=>{ if(!Array.isArray(S[k])) S[k]=[]; });
-  ['catalog','meals','overrides','tombs','migrations','periods'].forEach(k=>{ if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k])) S[k]={}; });
+  ['catalog','meals','overrides','tombs','migrations','periods','weekFlags'].forEach(k=>{ if(!S[k]||typeof S[k]!=='object'||Array.isArray(S[k])) S[k]={}; });
   S.list=S.list.filter(it=>it&&it.id&&it.name);
   S.list.forEach(it=>{ if(!it.cat) it.cat=categorize(it.name); if(!it.unit) it.unit=guessUnit(it.name); if(!(+it.qty>0)) it.qty=1; });
   S.spend=S.spend.filter(x=>x&&typeof x.at==='number'&&isFinite(+x.total));
   S.spend.forEach(x=>{ if(!x.id) x.id=spendId(x); });
+  if(!S.aiAdvice||typeof S.aiAdvice!=='object'||Array.isArray(S.aiAdvice)) S.aiAdvice=null;
   runMigrations();
   // fields from v5 that nothing reads any more
   delete S.session; delete S.schedule; delete S.plan;
@@ -1708,6 +2111,16 @@ function runMigrations(){
     // Noah, 2026-12-01: budget 11/15 (28 Nov - 25 Dec 2026) is ¥60,000, ¥20,000 of it Sony Bank for かみむら
     if(!S.periods['2026-11-28']) S.periods['2026-11-28']={total:60000,sony:20000,at:1796112000000};
     M.v6periods=Date.now();
+  }
+  if(!M.v7budget){
+    // Noah, 2026-12-05: the family was in Hokkaido Mon 30 Nov - Wed 2 Dec, so the week of
+    // Sat 28 Nov is not normal spending. His sister moved in on 5 Dec: 3 people from then
+    // (2 before). She eats some meals at home, so x1.3 rather than x1.5 (an estimate he can change).
+    // Fixed timestamps, so both phones write identical values.
+    const T0=Date.UTC(2026,11,4,15);   // 5 Dec 2026 00:00 in Tokyo
+    if(!S.weekFlags['2026-11-28']) S.weekFlags['2026-11-28']={away:true,at:T0};
+    if(!S.settings.household){ S.settings.household={before:2,now:3,since:'2026-12-05',scale:1.3}; S.settings._ts.household=T0; }
+    M.v7budget=Date.now();
   }
   // anything still filed under the old tofu aisle (e.g. from a phone not yet updated)
   if(!S.cats.some(c=>c.id==='tofu')){
