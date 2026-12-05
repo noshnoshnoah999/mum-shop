@@ -3,7 +3,7 @@
 *Last updated: 2026-11-30 · v6*
 
 *(Was "Sour Tomato Girl" in v5, "Supermarket Shopping" before that. Same repo, same URL.
-The version stamp at the bottom of Settings reads `Food Shopping · v6.1` — that is how to
+The version stamp at the bottom of Settings reads `Food Shopping · v6.2` — that is how to
 confirm a deploy reached a phone.)*
 
 ---
@@ -128,13 +128,14 @@ food is now bought for 3 instead of 2. All of it is on the Budget tab, below the
   Saturday–Friday weeks or last 4 budget months. Dark line = that week's/month's budget;
   green under, coral over, grey = away week. Tap a week to mark it unusual / normal.
 - **App suggestion** (`localSuggestion()`): average of the last 8 *normal* weeks (complete,
-  not away, from real receipts; v5 `type` rows are estimates and are ignored), receipts
-  dated before `household.since` multiplied by `household.scale`, times the weeks in the
-  next budget month, per pot, rounded to ¥1,000. With no normal week yet it offers the
-  current budget × scale as a "starting point only".
-- **People at home** (`settings.household = {before, now, since, scale}`): set by migration
-  `v7budget` to 2 → 3 from 2026-12-05, ×1.3 (sister eats only some meals at home; an
-  estimate). Editable on the Budget tab.
+  not away, from real receipts; v5 `type` rows are estimates and are ignored) times the
+  weeks in the next budget month, per pot, rounded to ¥1,000. With no normal week yet it
+  offers the current budget's weekly amount as a "starting point only".
+- **No people count / ×1.3 factor** (removed in v6.2, same day). Noah chose receipts only:
+  there was no normal 2-person week to learn a factor from, and using the last 8 normal
+  weeks follows any household change by itself. `settings.household` may still exist on
+  phones from v6.1; it is ignored and deliberately NOT deleted (an old build would sync it
+  back and the phones would keep re-pushing). Household changes go in the Ask Claude note.
 - **Unusual weeks** (`S.weekFlags[saturdayIso] = {away, at}`, per-key newest wins in
   `mergeState`). Migration `v7budget` marks the week of Sat 28 Nov (Hokkaido trip
   Mon 30 Nov – Wed 2 Dec). Flags only affect suggestions, not the weekly budget maths.
@@ -152,6 +153,7 @@ food is now bought for 3 instead of 2. All of it is on the Budget tab, below the
 ### Budget suggester — one-time setup (Noah)
 
 Uses the same `ANTHROPIC_API_KEY` secret as read-receipt; nothing new to paste anywhere.
+(Done 2026-12-05 for v6.1. v6.2 changed the function - redeploy it after pushing.)
 1. Run `supabase_v7_suggest.sql` (creates `shop_suggest_log`, RLS on, no policies).
 2. Deploy: `supabase functions deploy suggest-budget --project-ref epaiazxcdcseijkhrncm`
    (Verify JWT stays on - the app sends the anon key as Bearer, same as read-receipt).
@@ -211,7 +213,7 @@ Dry goods → Rice & pasta · Seasonings → Sauces & spices · Produce → Frui
 
 Commit on the Mac, push from the Mac (`cd ~/Claude/mum-shop && git push origin main`).
 Pages rebuilds in about a minute; each phone picks up v6 the next time the app is opened
-(network-first). Check Settings shows `Food Shopping · v6.1`.
+(network-first). Check Settings shows `Food Shopping · v6.2`.
 
 ## Testing
 
@@ -232,7 +234,6 @@ mocked function call and payload, HTML escaping, mergeState for weekFlags/aiAdvi
 
 ## Known gaps / ideas
 - Suggester has almost no data until a few normal weeks of receipts exist; it says so.
-- `household.scale` 1.3 is a guess; revisit once there are 3-person weeks to compare.
 
 - Receipt reading needs the one-time setup above; until then the photo path says it
   couldn't read and asks her to type.

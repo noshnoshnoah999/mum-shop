@@ -269,7 +269,7 @@
   <!-- SETTINGS -->
   <section id="view-set" class="view">
     <div id="setBody"></div>
-    <p class="sub" style="text-align:center; margin:18px 0;">Food Shopping · v6.1</p>
+    <p class="sub" style="text-align:center; margin:18px 0;">Food Shopping · v6.2</p>
   </section>
 </div>
 
@@ -1290,8 +1290,9 @@ function openBudgetEdit(pi){
    - a week can be marked "unusual" (away from home etc) and is then left out.
    S.weekFlags[saturdayIso] = {away, at}  - per week, newest edit wins (merged like periods)
    S.aiAdvice = {at, by, forId, weeks, total, sony, confidence, summary, reasons[]} - newest wins
-   settings.household = {before, now, since, scale} - receipts dated before `since` are
-     multiplied by `scale`, so 2-person weeks count as weeks for today's household. */
+   Noah, 2026-12-05: no people count or "x1.3" factor - suggestions come only from receipts.
+   There were no normal 2-person weeks to learn a factor from, and the suggestion only uses
+   the last 8 normal weeks, so it follows a change in the household by itself. */
 const SUGGEST_FN=SUPABASE.url+'/functions/v1/suggest-budget';
 const UI_KEY='shop_ui';   // per-phone view choices (not synced)
 const UI=(()=>{ const d={pot:'total',chart:'week',group:'week'};
@@ -1301,8 +1302,6 @@ const openGroups={};   // receipt groups opened or closed by hand this visit
 function satOf(d){ const x=startOfDay(d); x.setDate(x.getDate()-((x.getDay()+1)%7)); return x; }
 function weeksIn(p){ return Math.max(1,Math.ceil((Math.round((p.end-p.start)/DAY)+1)/7)); }
 function nextPeriodOf(now){ const p=periodFor(now?new Date(now):new Date()); return periodFor(addDays(p.end,1)); }
-function household(){ const h=S.settings.household||{}; const before=Math.max(1,+h.before||2);
-  return {before, now:Math.max(1,+h.now||before), since:h.since||'', scale:Math.min(3,Math.max(0.5,+h.scale||1))}; }
 function isAway(ws){ const f=(S.weekFlags||{})[isoDay(ws)]; return !!(f&&f.away); }
 /* v5 rows were added-up item prices, not receipts - left out of history and suggestions */
 function realSpend(){ return (S.spend||[]).filter(s=>s&&!s.type&&+s.total>0); }
@@ -1314,21 +1313,19 @@ function budgetForWeek(ws){
   return {total:Math.round(a.total/w), yaoko:Math.round((a.total-a.sony)/w), sony:Math.round(a.sony/w), set:a.total>0};
 }
 /* One row per Saturday-Friday week, from the week of the first real receipt (at most
-   26 weeks back) up to this week. raw = what was spent; adj = scaled to today's household. */
+   26 weeks back) up to this week. raw = what was spent, per pot. */
 function weekHistory(now){
   now=now?new Date(now):new Date();
   const rows=realSpend(); if(!rows.length) return [];
-  const h=household(), sinceTs=h.since?+dayFromIso(h.since):0, cur=satOf(now);
+  const cur=satOf(now);
   let ws=satOf(new Date(Math.min(...rows.map(s=>s.at))));
   const lim=addDays(cur,-7*25); if(ws<lim) ws=lim;
   const out=[];
   for(;+ws<=+cur;ws=addDays(ws,7)){
     const we=addDays(ws,7), inW=rows.filter(s=>s.at>=+ws&&s.at<+we);
-    const raw={total:0,yaoko:0,sony:0}, adj={total:0,yaoko:0,sony:0};
-    inW.forEach(s=>{ const v=+s.total||0, k=potOf(s), f=(sinceTs&&s.at<sinceTs)?h.scale:1;
-      raw.total+=v; raw[k]+=v; adj.total+=v*f; adj[k]+=v*f; });
-    out.push({start:ws,end:addDays(ws,6),raw,adj,count:inW.length,budget:budgetForWeek(ws),away:isAway(ws),current:+ws===+cur,
-      people:(sinceTs&&+we<=sinceTs)?h.before:h.now});
+    const raw={total:0,yaoko:0,sony:0};
+    inW.forEach(s=>{ const v=+s.total||0; raw.total+=v; raw[potOf(s)]+=v; });
+    out.push({start:ws,end:addDays(ws,6),raw,count:inW.length,budget:budgetForWeek(ws),away:isAway(ws),current:+ws===+cur});
   }
   return out;
 }
@@ -1347,25 +1344,23 @@ function monthHistory(now){
   }
   return out;
 }
-/* The app's own suggestion: the average normal week (complete, not away, last 8),
-   scaled to today's household, times the weeks in the next budget month. With no
-   normal week yet, the current budget (scaled if it was set before the household grew)
-   is offered as a starting point only. */
+/* The app's own suggestion: the average normal week (complete, not away, last 8)
+   times the weeks in the next budget month. With no normal week yet, the current
+   budget's weekly amount is offered as a starting point only. */
 function localSuggestion(now){
   now=now?new Date(now):new Date();
   const used=weekHistory(now).filter(w=>!w.current&&!w.away).slice(-8);
-  const np=nextPeriodOf(now), nw=weeksIn(np), h=household(), cp=periodFor(now), a=amountsFor(cp.id);
+  const np=nextPeriodOf(now), nw=weeksIn(np), cp=periodFor(now), a=amountsFor(cp.id);
   let wk, basis;
   if(used.length){
-    wk={yaoko:used.reduce((t,w)=>t+w.adj.yaoko,0)/used.length, sony:used.reduce((t,w)=>t+w.adj.sony,0)/used.length}; basis='history';
+    wk={yaoko:used.reduce((t,w)=>t+w.raw.yaoko,0)/used.length, sony:used.reduce((t,w)=>t+w.raw.sony,0)/used.length}; basis='history';
   } else if(a.total>0){
-    const own=S.periods[cp.id], setAt=own?(+own.at||0):(+(S.settings._ts||{}).monthlyBudget||0);
-    const f=(h.since&&setAt&&setAt<+dayFromIso(h.since))?h.scale:1, cw=weeksIn(cp);
-    wk={yaoko:(a.total-a.sony)/cw*f, sony:a.sony/cw*f}; basis='budget';
+    const cw=weeksIn(cp);
+    wk={yaoko:(a.total-a.sony)/cw, sony:a.sony/cw}; basis='budget';
   } else return {basis:'none',n:0,np,nw};
   const yaoko=roundTo(wk.yaoko*nw,1000), sony=roundTo(wk.sony*nw,1000), total=yaoko+sony, n=used.length;
   return {basis,n,np,nw,total,yaoko,sony,conf:n===0?'none':n<4?'low':n<8?'medium':'good',
-    lo:n?Math.min(...used.map(w=>w.adj.total)):0, hi:n?Math.max(...used.map(w=>w.adj.total)):0};
+    lo:n?Math.min(...used.map(w=>w.raw.total)):0, hi:n?Math.max(...used.map(w=>w.raw.total)):0};
 }
 const confName=c=>({none:tr('starting point only','目安のみ'),low:tr('low','低い'),medium:tr('medium','ふつう'),good:tr('good','高い')}[c]||c);
 
@@ -1435,20 +1430,19 @@ function openWeekFlag(w){
 
 function renderSuggestion(z){
   const t=document.createElement('div'); t.className='sec-title'; t.textContent=tr('Budget suggestion','予算の提案'); z.appendChild(t);
-  const sg=localSuggestion(), pot=UI.pot, h=household();
+  const sg=localSuggestion(), pot=UI.pot;
   const card=document.createElement('div'); card.className='card hero'; z.appendChild(card);
-  const ppl=`${tr(`${h.now} people`,`${h.now}人`)}${h.since?tr(` since ${fmtShort(dayFromIso(h.since))}`,`（${fmtShort(dayFromIso(h.since))}から）`):''}`;
   if(sg.basis==='none'){
     card.innerHTML=`<div class="lbl">${tr('Not enough to go on yet','まだデータが足りません')}</div>
       <p class="of" style="margin-top:6px;">${tr('Set a budget and add receipts after each shop. A suggestion appears after the first normal week.','予算を決めて、買い物のたびにレシートを入れてください。ふつうの週が1週終わると提案が出ます。')}</p>`;
   } else {
     const val=potPick(sg,pot);
     const basis=sg.basis==='history'
-      ?tr(`Based on ${sg.n} normal week${sg.n===1?'':'s'} of receipts, adjusted for ${h.now} people. Confidence: ${confName(sg.conf)}.`,
-          `ふつうの週${sg.n}週分のレシートから、${h.now}人分に調整。信頼度：${confName(sg.conf)}。`)
+      ?tr(`Based on ${sg.n} normal week${sg.n===1?'':'s'} of receipts. Confidence: ${confName(sg.conf)}.`,
+          `ふつうの週${sg.n}週分のレシートから。信頼度：${confName(sg.conf)}。`)
        +(sg.n>1?`<br>${tr(`Normal weeks were ${money(sg.lo)} to ${money(sg.hi)}.`,`ふつうの週は${money(sg.lo)}〜${money(sg.hi)}でした。`)}`:'')
-      :tr(`No normal week of receipts yet, so this is the current budget × ${h.scale} for ${h.now} people. A starting point only.`,
-          `まだふつうの週のレシートがないので、今の予算 × ${h.scale}（${h.now}人分）です。目安のみ。`);
+      :tr("No normal week of receipts yet, so this is the current budget's weekly amount. A starting point only - it updates after the first normal week.",
+          'まだふつうの週のレシートがないので、今の予算の1週分をもとにしています。目安のみ。ふつうの週が終わると更新されます。');
     card.innerHTML=`<div class="lbl">${tr(`${potLabel(pot)} for ${periodName(sg.np)}`,`${periodName(sg.np)} の${potLabel(pot)}`)}</div>
       <div class="huge">${money(val)}</div>
       <div class="of">${tr(`= ${money(val/sg.nw)} a week for ${sg.nw} weeks`,`= 1週 ${money(val/sg.nw)} × ${sg.nw}週`)}</div>
@@ -1457,44 +1451,21 @@ function renderSuggestion(z){
       <button class="bigbtn ok" id="sg_use" style="margin-top:14px;">${tr('Use this budget','この予算にする')}</button>`;
     $('#sg_use').onclick=()=>openApplyBudget({total:sg.total,sony:sg.sony,weeks:sg.nw,src:tr("the app's suggestion",'アプリの提案')});
   }
-  const ppl2=document.createElement('div'); ppl2.className='card'; ppl2.style.marginTop='10px';
-  ppl2.innerHTML=`<div class="set-row"><span class="lbl">${tr('People at home','家の人数')}<div class="sub">${esc(ppl)} · ${tr(`before: ${h.before}, food ×${h.scale}`,`以前：${h.before}人、食費 ×${h.scale}`)}</div></span><button class="chip" id="hh_edit">${tr('Change','変更')}</button></div>`;
-  z.appendChild(ppl2);
-  $('#hh_edit').onclick=openHousehold;
   renderAiAdvice(z);
   const ask=document.createElement('button'); ask.className='bigbtn ghost'; ask.style.marginTop='12px'; ask.id='ai_ask';
   ask.innerHTML=`<span class="ic">✨</span>${tr('Ask Claude for a recommendation','Claudeに相談する')}`;
   ask.onclick=openAskClaude; z.appendChild(ask);
 }
-function openHousehold(){
-  const h=household();
-  openModal(`<h2>${tr('People at home','家の人数')}</h2>
-    <label>${tr('People eating at home now','今、家で食べる人数')}</label><input type="text" id="hh_now" inputmode="numeric" value="${h.now}">
-    <label>${tr('Since','いつから')}</label><input type="date" id="hh_since" value="${esc(h.since||isoDay(new Date()))}">
-    <label>${tr('People before that','それまでの人数')}</label><input type="text" id="hh_before" inputmode="numeric" value="${h.before}">
-    <label>${tr('How much more food now? (1.3 = 30% more)','今は食費が何倍？（1.3 = 3割増し）')}</label><input type="text" id="hh_scale" inputmode="decimal" value="${h.scale}">
-    <p class="sub" style="margin:8px 2px 0;">${tr('Receipts from before that date are multiplied by this, so suggestions fit the household now.','この日より前のレシートはこの倍率で計算し、今の人数に合わせます。')}</p>
-    <button class="bigbtn" id="hh_save" style="margin-top:16px;">${tr('Save','保存')}</button>`,()=>{
-    $('#hh_save').onclick=()=>{
-      const now=Math.round(+$('#hh_now').value), before=Math.round(+$('#hh_before').value), scale=Math.round(parseFloat($('#hh_scale').value)*100)/100, since=$('#hh_since').value;
-      if(!(now>=1&&now<=10&&before>=1&&before<=10)){ toast(tr('People: 1 to 10','人数は1〜10'));return; }
-      if(!(scale>=0.5&&scale<=3)){ toast(tr('Use a number from 0.5 to 3','0.5〜3の数字にしてください'));return; }
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(since)){ toast(tr('Check the date','日付を確認してください'));return; }
-      setSetting('household',{now,before,scale,since}); closeModal(); renderBudget(); toast(tr('Saved','保存しました'));
-    };
-  });
-}
-
 /* ---- Claude's recommendation ---- */
 function aiPayload(now){
   now=now?new Date(now):new Date();
-  const cp=periodFor(now), np=nextPeriodOf(now), a=amountsFor(cp.id), sg=localSuggestion(now), h=household();
+  const cp=periodFor(now), np=nextPeriodOf(now), a=amountsFor(cp.id), sg=localSuggestion(now);
   return {
-    today:isoDay(now), household:h,
+    today:isoDay(now),
     current_budget:{start:isoDay(cp.start),end:isoDay(cp.end),weeks:weeksIn(cp),total:a.total,sony:a.sony},
     next_budget:{start:isoDay(np.start),end:isoDay(np.end),weeks:weeksIn(np)},
     weeks:weekHistory(now).map(w=>({start:isoDay(w.start),yaoko:Math.round(w.raw.yaoko),sony:Math.round(w.raw.sony),
-      budget:w.budget.total,receipts:w.count,people:w.people,away:w.away,current:w.current})),
+      budget:w.budget.total,receipts:w.count,away:w.away,current:w.current})),
     app_suggestion:{total:sg.total||0,sony:sg.sony||0,n:sg.n||0},
     note:String(S.settings.aiNote||'').slice(0,500)
   };
@@ -1520,8 +1491,8 @@ function openAskClaude(){
   openModal(`<h2>${tr('Ask Claude?','Claudeに相談しますか？')}</h2>
     <p class="sub" style="margin:0 2px 10px;">${tr('Claude looks at your weekly spending and suggests a budget for next month, with reasons. It can take up to a minute.','毎週の支出を見て、来月の予算を理由つきで提案します。1分ほどかかることがあります。')}</p>
     <label>${tr('Anything Claude should know? (optional)','Claudeに伝えたいこと（なくてもOK）')}</label>
-    <textarea id="ai_note" maxlength="500" rows="3" placeholder="${esc(tr('e.g. sister eats dinner at home about 4 nights a week','例：姉は週4日くらい家で夕食'))}">${esc(S.settings.aiNote||'')}</textarea>
-    <p class="sub" style="margin:8px 2px 0;">${tr("Sent to Claude: receipt totals, dates, shop names, how many people, and this note. Don't write anything private. Up to 5 times a day.",'送るもの：レシートの合計、日付、店名、人数、このメモ。個人的なことは書かないでください。1日5回まで。')}</p>
+    <textarea id="ai_note" maxlength="500" rows="3" placeholder="${esc(tr('e.g. 3 of us since 5 Dec; sister eats dinner at home about 4 nights a week','例：12/5から3人。姉は週4日くらい家で夕食'))}">${esc(S.settings.aiNote||'')}</textarea>
+    <p class="sub" style="margin:8px 2px 0;">${tr("Sent to Claude: receipt totals, dates, shop names, and this note. Don't write anything private. Up to 5 times a day.",'送るもの：レシートの合計、日付、店名、このメモ。個人的なことは書かないでください。1日5回まで。')}</p>
     <button class="bigbtn" id="ai_go" style="margin-top:16px;">${tr('Yes, ask Claude','はい、相談する')}</button>
     <button class="bigbtn ghost" id="ai_no" style="margin-top:10px;">${tr('Cancel','キャンセル')}</button>`,()=>{
     $('#ai_no').onclick=closeModal;
@@ -2083,6 +2054,8 @@ function normalizeState(){
   // fields from v5 that nothing reads any more
   delete S.session; delete S.schedule; delete S.plan;
   ['aisle','weekBudget','store'].forEach(k=>delete S.settings[k]);
+  // settings.household (the x1.3 factor, 5 Dec 2026) is no longer read. It is left in place,
+  // not deleted: a phone still on the old build would sync it back and the two would keep re-pushing.
   // re-file anything stuck in 'other' that the dictionary can now place (manual choices win)
   S.list.forEach(it=>{ if(it.cat==='other'){ const c=categorize(it.name); if(c!=='other') it.cat=c; } });
   Object.values(S.catalog).forEach(c=>{ if(c&&c.cat==='other'){ const nc=categorize(c.name); if(nc!=='other') c.cat=nc; } });
@@ -2114,12 +2087,9 @@ function runMigrations(){
   }
   if(!M.v7budget){
     // Noah, 2026-12-05: the family was in Hokkaido Mon 30 Nov - Wed 2 Dec, so the week of
-    // Sat 28 Nov is not normal spending. His sister moved in on 5 Dec: 3 people from then
-    // (2 before). She eats some meals at home, so x1.3 rather than x1.5 (an estimate he can change).
-    // Fixed timestamps, so both phones write identical values.
+    // Sat 28 Nov is not normal spending. Fixed timestamp, so both phones write identical values.
     const T0=Date.UTC(2026,11,4,15);   // 5 Dec 2026 00:00 in Tokyo
     if(!S.weekFlags['2026-11-28']) S.weekFlags['2026-11-28']={away:true,at:T0};
-    if(!S.settings.household){ S.settings.household={before:2,now:3,since:'2026-12-05',scale:1.3}; S.settings._ts.household=T0; }
     M.v7budget=Date.now();
   }
   // anything still filed under the old tofu aisle (e.g. from a phone not yet updated)
